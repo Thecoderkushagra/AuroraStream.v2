@@ -70,3 +70,12 @@ temp/
 # LLM Instruction
 AGENTS.md
 instructions
+.antigravity.md
+.agents/
+
+# Local Infrastructure Data Volumes
+.docker-data/
+docker/data/
+minio-data/
+postgres-data/
+es-data/

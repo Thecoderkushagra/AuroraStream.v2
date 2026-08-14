@@ -1,0 +1,190 @@
+name: aurora-infra
+
+services:
+  # ----------------------------------------------------------------------------
+  # PostgreSQL 16: Multi-Database Relational Engine
+  # Dedicated Schemas: aurora_auth_db, aurora_catalog_db, aurora_engagement_db
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: aurora-postgres
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-aurora_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-aurora_secure_password_123}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./init-scripts/01-init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+      - aurora_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-aurora_admin} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - aurora-network
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------------
+  # Redis 7: High-Throughput In-Memory Data Store & Cache
+  # Handles Rate Limiting, Real-time Resume Markers, User Tag Affinities
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: aurora-redis
+    command: redis-server --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - aurora_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - aurora-network
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------------
+  # Apache Kafka 3.7: Distributed Event Streaming (KRaft Mode - Zero Zookeeper)
+  # Event Topics: video.events, playback.heartbeats
+  # ----------------------------------------------------------------------------
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: aurora-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      CLUSTER_ID: "4L622nShTUiGHScQYdPnow"
+    volumes:
+      - aurora_kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - aurora-network
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------------
+  # MinIO S3 Object Storage: Video Chunk & Master Manifest Repository
+  # Raw Uploads (Private) & Encrypted HLS Streams (Public Read)
+  # ----------------------------------------------------------------------------
+  minio:
+    image: minio/minio:latest
+    container_name: aurora-minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:-minioadmin}
+    volumes:
+      - aurora_minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "mc ready local > /dev/null 2>&1 || curl -sf http://localhost:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - aurora-network
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------------
+  # MinIO Bucket Provisioner Init Container
+  # Configures client alias, creates required buckets, and applies access policies
+  # ----------------------------------------------------------------------------
+  minio-provisioner:
+    image: minio/mc:latest
+    container_name: aurora-minio-provisioner
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: /bin/sh
+    command:
+      - -c
+      - |
+        echo "Configuring MinIO client alias..."
+        /usr/bin/mc alias set aurora http://minio:9000 $${S3_ACCESS_KEY:-minioadmin} $${S3_SECRET_KEY:-minioadmin}
+        echo "Creating raw uploads bucket: $${S3_BUCKET_RAW:-aurora-raw-uploads}"
+        /usr/bin/mc mb --ignore-existing aurora/$${S3_BUCKET_RAW:-aurora-raw-uploads}
+        echo "Creating HLS streams bucket: $${S3_BUCKET_HLS:-aurora-hls-streams}"
+        /usr/bin/mc mb --ignore-existing aurora/$${S3_BUCKET_HLS:-aurora-hls-streams}
+        echo "Setting anonymous read/download policy on $${S3_BUCKET_HLS:-aurora-hls-streams}..."
+        /usr/bin/mc anonymous set download aurora/$${S3_BUCKET_HLS:-aurora-hls-streams}
+        echo "MinIO buckets provisioned successfully."
+        exit 0
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minioadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minioadmin}
+      S3_BUCKET_RAW: ${S3_BUCKET_RAW:-aurora-raw-uploads}
+      S3_BUCKET_HLS: ${S3_BUCKET_HLS:-aurora-hls-streams}
+    networks:
+      - aurora-network
+    restart: "no"
+
+  # ----------------------------------------------------------------------------
+  # Elasticsearch 8.x: Full-Text Search, Autocomplete & Candidate Retrieval
+  # Fast fuzzy indexing for videos_v2 and recommendation vector retrieval
+  # ----------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: aurora-elasticsearch
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    volumes:
+      - aurora_es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -f http://localhost:9200/_cluster/health | grep -vq '\"status\":\"red\"' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - aurora-network
+    restart: unless-stopped
+
+volumes:
+  aurora_postgres_data:
+    name: aurora_postgres_data
+  aurora_redis_data:
+    name: aurora_redis_data
+  aurora_kafka_data:
+    name: aurora_kafka_data
+  aurora_minio_data:
+    name: aurora_minio_data
+  aurora_es_data:
+    name: aurora_es_data
+
+networks:
+  aurora-network:
+    name: aurora-network
+    driver: bridge
