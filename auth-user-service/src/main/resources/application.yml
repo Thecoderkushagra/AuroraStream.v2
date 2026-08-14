@@ -4,18 +4,35 @@ server:
 spring:
   application:
     name: auth-user-service
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: ${AUTH_DB_URL:jdbc:postgresql://localhost:5432/aurora_auth_db}
     username: ${AUTH_DB_USERNAME:aurora_admin}
     password: ${AUTH_DB_PASSWORD:aurora_secure_password_123}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     open-in-view: false
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+application:
+  jwt:
+    secret-key: ${JWT_SECRET_KEY:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
+    access-token-expiration-ms: ${JWT_EXPIRATION_MS:900000}
+    refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
 eureka:
   client:
@@ -29,3 +46,6 @@ management:
     web:
       exposure:
         include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
