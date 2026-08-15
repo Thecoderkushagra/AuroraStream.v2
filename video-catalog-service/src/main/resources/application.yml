@@ -4,23 +4,46 @@ server:
 spring:
   application:
     name: video-catalog-service
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: ${CATALOG_DB_URL:jdbc:postgresql://localhost:5432/aurora_catalog_db}
     username: ${CATALOG_DB_USERNAME:aurora_admin}
     password: ${CATALOG_DB_PASSWORD:aurora_secure_password_123}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     open-in-view: false
+    show-sql: false
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        acks: all
+        retries: 3
+
+application:
+  minio:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    access-key: ${S3_ACCESS_KEY:minioadmin}
+    secret-key: ${S3_SECRET_KEY:minioadmin}
+    bucket-raw: ${S3_BUCKET_RAW:aurora-raw-uploads}
+    bucket-hls: ${S3_BUCKET_HLS:aurora-hls-streams}
+    presigned-expiry-seconds: 3600
 
 eureka:
   client:
@@ -34,3 +57,6 @@ management:
     web:
       exposure:
         include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
