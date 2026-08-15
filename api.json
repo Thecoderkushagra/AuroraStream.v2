@@ -1,0 +1,1017 @@
+{
+  "info": {
+    "_postman_id": "c28f03dc-50f1-4ab3-906c-cadd64954d87",
+    "name": "AuroraStream v2 - API Gateway (Port 8080)",
+    "description": "Complete API collection for AuroraStream.v2 enterprise video streaming platform routed through the Spring Cloud API Gateway on port 8080.\n\n### Gateway & Operational Invariants:\n- **Gateway Entry**: All traffic routes through `http://localhost:8080`.\n- **Authentication**: JWT Bearer token authentication verified at the Gateway perimeter.\n- **Token Rotation**: Refresh endpoint implements single-use refresh token rotation.\n- **Context Propagation**: Validated tokens are converted into `X-User-Id`, `X-User-Email`, `X-User-Roles`, and `X-Trace-Id` headers downstream.\n- **Rate Limiting**: Distributed Redis Token Bucket rate limiter (10-20 req/s, 20-40 burst).\n- **Automated Collection Variables**: Login, Register, Refresh, and Upload endpoints automatically extract dynamic variables (`accessToken`, `refreshToken`, `sampleChannelId`, `sampleVideoId`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Authentication & Users",
+      "description": "Public registration, authentication, token rotation, and authenticated user identity endpoints (routed to `auth-user-service`).",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201 || pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.accessToken) {",
+                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "    }",
+                  "    if (res.data && res.data.refreshToken) {",
+                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "    }",
+                  "    if (res.data && res.data.user && res.data.user.channel && res.data.user.channel.id) {",
+                  "        pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@aurorastream.com\",\n  \"password\": \"SecurePassword123!\",\n  \"name\": \"Aurora Studio\",\n  \"handle\": \"aurora_studio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Registers a new user account with BCrypt password hashing and automatically provisions a default channel inside a single database transaction."
+          },
+          "response": []
+        },
+        {
+          "name": "Login User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.accessToken) {",
+                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "    }",
+                  "    if (res.data && res.data.refreshToken) {",
+                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "    }",
+                  "    if (res.data && res.data.user && res.data.user.channel && res.data.user.channel.id) {",
+                  "        pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"creator@aurorastream.com\",\n  \"password\": \"SecurePassword123!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Authenticates credentials and returns a short-lived HMAC-SHA256 JWT access token along with a secure opaque refresh token."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Access Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.accessToken) {",
+                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "    }",
+                  "    if (res.data && res.data.refreshToken) {",
+                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Implements single-use refresh token rotation. Revokes the submitted refresh token and generates a new access/refresh token pair."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes all active refresh tokens associated with the authenticated user ID."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User Profile (/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Fetches full profile, role, status, and default channel information for the currently authenticated user."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02. Channels & Subscriptions",
+      "description": "Channel discovery, profile customization, and creator subscription management (routed to `auth-user-service`).",
+      "item": [
+        {
+          "name": "Get Channel by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text",
+                "description": "Optional JWT. If provided, calculates isSubscribed state for caller."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/channels/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "channels",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleChannelId}}",
+                  "description": "UUID of the target channel"
+                }
+              ]
+            },
+            "description": "Retrieves detailed public channel metadata, subscriber count, and subscription status."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Channel by Handle",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text",
+                "description": "Optional JWT. If provided, calculates isSubscribed state for caller."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/channels/handle/:handle",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "channels",
+                "handle",
+                ":handle"
+              ],
+              "variable": [
+                {
+                  "key": "handle",
+                  "value": "{{sampleHandle}}",
+                  "description": "Unique alphanumeric handle of the channel (e.g. aurora_studio)"
+                }
+              ]
+            },
+            "description": "Fetches channel details using vanity handle identifier."
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Channel Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aurora Studio Pro\",\n  \"description\": \"Enterprise 4K & HDR video streaming showcase.\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256\",\n  \"bannerUrl\": \"https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1280\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/channels/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "channels",
+                "me"
+              ]
+            },
+            "description": "Updates name, description, avatarUrl, or bannerUrl for the caller's owned channel."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle Channel Subscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/channels/:id/subscribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "channels",
+                ":id",
+                "subscribe"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleChannelId}}",
+                  "description": "Target channel UUID to subscribe or unsubscribe"
+                }
+              ]
+            },
+            "description": "Toggles subscription status for the target channel and updates subscriber counter atomically."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03. Video Catalog & Creator Studio",
+      "description": "Direct S3 presigned URL ingestion, video metadata CRUD, and status tracking (routed to `video-catalog-service`).",
+      "item": [
+        {
+          "name": "Request Presigned Upload URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    var res = pm.response.json();",
+                  "    if (res.data && res.data.videoId) {",
+                  "        pm.collectionVariables.set('sampleVideoId', res.data.videoId);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K\",\n  \"fileName\": \"raw_gameplay_4k.mp4\",\n  \"contentType\": \"video/mp4\",\n  \"fileSizeBytes\": 104857600\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/studio/videos/presigned-upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "studio",
+                "videos",
+                "presigned-upload"
+              ]
+            },
+            "description": "Generates an Amazon S3 / MinIO Presigned PUT URL, allowing client-direct multi-GB binary uploads bypassing Gateway and JVM services."
+          },
+          "response": []
+        },
+        {
+          "name": "Save Video Metadata",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K\",\n  \"description\": \"High-framerate gameplay recorded in Ultra Settings with Ray Tracing.\",\n  \"category\": \"Gaming\",\n  \"tags\": [\n    \"cyberpunk\",\n    \"gaming\",\n    \"nightcity\",\n    \"4k\"\n  ],\n  \"visibility\": \"PUBLIC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/studio/videos/:id/metadata",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "studio",
+                "videos",
+                ":id",
+                "metadata"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Video UUID generated from presigned-upload request"
+                }
+              ]
+            },
+            "description": "Saves or updates video metadata, tags, visibility, and category information in `video_catalog_db`."
+          },
+          "response": []
+        },
+        {
+          "name": "Complete Video Upload Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/:id/complete-upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "videos",
+                ":id",
+                "complete-upload"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Video UUID that completed binary upload to MinIO/S3"
+                }
+              ]
+            },
+            "description": "Signals upload completion. Triggers database status update to `PROCESSING` and creates a `VIDEO_UPLOADED` event in the transactional outbox."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Video by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text",
+                "description": "Optional JWT. If provided, resolves user-specific interaction status."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "videos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Target Video UUID"
+                }
+              ]
+            },
+            "description": "Retrieves video public playback manifest URL (`master.m3u8`), title, tags, view count, and channel metadata."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. Engagement & Playback",
+      "description": "High-throughput 5-second playback heartbeats, resume timestamps, and MyList bookmarks (routed to `engagement-service`).",
+      "item": [
+        {
+          "name": "Send Playback Progress Heartbeat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"videoId\": \"{{sampleVideoId}}\",\n  \"positionSeconds\": 145,\n  \"durationSeconds\": 600\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/engagement/progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "engagement",
+                "progress"
+              ]
+            },
+            "description": "Emitted every 5 seconds by the custom HLS player. Writes resume point atomically to Redis and emits a Kafka playback heartbeat."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Watch History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/engagement/history?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "engagement",
+                "history"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Zero-based page index"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Returns paginated list of previously watched video titles, last resume positions, and completion percentages."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle My List Bookmark",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/engagement/my-list/:videoId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "engagement",
+                "my-list",
+                ":videoId"
+              ],
+              "variable": [
+                {
+                  "key": "videoId",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Video UUID to add/remove from user personal list"
+                }
+              ]
+            },
+            "description": "Toggles saved state of a video in the authenticated user My List collection."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My List Watchlist",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/engagement/my-list?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "engagement",
+                "my-list"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Zero-based page index"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Fetches the user bookmarked videos ordered chronologically by addition time."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05. Search & Discovery",
+      "description": "Sub-50ms full-text fuzzy querying and Edge N-gram autocomplete powered by Elasticsearch 8.x (routed to `search-service`).",
+      "item": [
+        {
+          "name": "Full-Text Search Videos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/search?q=cyberpunk&category=Gaming&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "cyberpunk",
+                  "description": "Search query keyword"
+                },
+                {
+                  "key": "category",
+                  "value": "Gaming",
+                  "description": "Optional category filter"
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page number (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Results per page"
+                }
+              ]
+            },
+            "description": "Executes fuzzy multi-match query across video titles, descriptions, tags, and channel names with faceted category filtering."
+          },
+          "response": []
+        },
+        {
+          "name": "Autocomplete Search Suggestions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/search/suggest?q=cyb",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "search",
+                "suggest"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "cyb",
+                  "description": "Prefix query for instant autocomplete"
+                }
+              ]
+            },
+            "description": "Returns instant prefix-matched suggested terms utilizing Elasticsearch Edge N-Gram token filters."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06. Recommendations & Feed",
+      "description": "2-Stage personalized recommendation engine with Redis affinity scoring and cold-start fallback (routed to `recommendation-service`).",
+      "item": [
+        {
+          "name": "Get Personalized Home Feed",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text",
+                "description": "Optional JWT. If authenticated, serves user-affinity ranked recommendations; otherwise serves global trending fallback."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/feed/home?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feed",
+                "home"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Results count"
+                }
+              ]
+            },
+            "description": "Delivers 20 candidate-retrieved, personalized ranked video cards computed from tag affinity overlap, view popularity, and recency decay."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Related Videos",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text",
+                "description": "Optional JWT"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/feed/related/:videoId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "feed",
+                "related",
+                ":videoId"
+              ],
+              "variable": [
+                {
+                  "key": "videoId",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Target video UUID to retrieve related recommendations for"
+                }
+              ]
+            },
+            "description": "Returns 10 content-based related videos matching category, tags, and creator profile of the currently playing video."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07. Gateway Health & Actuator",
+      "description": "Gateway health monitoring, telemetry metrics, and runtime route discovery endpoints (on port 8080).",
+      "item": [
+        {
+          "name": "Gateway Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Returns comprehensive Spring Boot Actuator health status including Redis rate limiter connectivity and Eureka discovery status."
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway Service Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/info",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "info"
+              ]
+            },
+            "description": "Returns build, version, and application metadata for the API Gateway."
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/metrics",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "metrics"
+              ]
+            },
+            "description": "Lists all exported Micrometer / JVM / Spring Cloud Gateway metrics names."
+          },
+          "response": []
+        },
+        {
+          "name": "Gateway Dynamic Route Definitions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/gateway/routes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "gateway",
+                "routes"
+              ]
+            },
+            "description": "Lists active Spring Cloud Gateway route definitions, predicates, and filter configurations."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "Base URL pointing to Spring Cloud API Gateway (port 8080)"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string",
+      "description": "HMAC-SHA256 JWT access token (automatically populated on register/login/refresh)"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string",
+      "description": "Opaque refresh token (automatically populated on register/login/refresh)"
+    },
+    {
+      "key": "sampleChannelId",
+      "value": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "type": "string",
+      "description": "Default sample channel UUID for channel & subscription tests"
+    },
+    {
+      "key": "sampleVideoId",
+      "value": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+      "type": "string",
+      "description": "Default sample video UUID for catalog, engagement & feed tests"
+    },
+    {
+      "key": "sampleHandle",
+      "value": "aurora_studio",
+      "type": "string",
+      "description": "Default sample channel handle for vanity URL lookups"
+    }
+  ]
+}
