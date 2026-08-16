@@ -1,22 +1,31 @@
 package com.aurorastream.catalog.service;
 
+import com.aurorastream.catalog.client.ChannelServiceClient;
+import com.aurorastream.catalog.client.ChannelSummaryResponse;
+import com.aurorastream.catalog.dto.response.EnrichedVideoResponse;
 import com.aurorastream.catalog.dto.response.VideoResponse;
 import com.aurorastream.catalog.entity.Video;
 import com.aurorastream.catalog.entity.VideoStatus;
 import com.aurorastream.catalog.entity.VideoVisibility;
 import com.aurorastream.catalog.repository.VideoRepository;
+import com.aurorastream.common.dto.ApiResponse;
 import com.aurorastream.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
- * Public video discovery and catalog query service.
+ * Public video discovery and catalog query service with high-performance OpenFeign batch channel enrichment.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,6 +33,57 @@ import java.util.UUID;
 public class VideoCatalogService {
 
     private final VideoRepository videoRepository;
+    private final ChannelServiceClient channelServiceClient;
+
+    @Transactional(readOnly = true)
+    public EnrichedVideoResponse getEnrichedVideoById(UUID videoId) {
+        Video video = videoRepository.findById(videoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Video", "id", videoId));
+
+        Map<UUID, ChannelSummaryResponse> channelMap = fetchChannelsBatch(List.of(video.getChannelId()));
+        return mapToEnrichedResponse(video, channelMap);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrichedVideoResponse> getEnrichedVideosByChannel(UUID channelId, Pageable pageable) {
+        Page<Video> videoPage = videoRepository.findByChannelId(channelId, pageable);
+        if (videoPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        Map<UUID, ChannelSummaryResponse> channelMap = fetchChannelsBatch(List.of(channelId));
+        List<EnrichedVideoResponse> enrichedList = videoPage.getContent().stream()
+                .map(video -> mapToEnrichedResponse(video, channelMap))
+                .toList();
+
+        return new PageImpl<>(enrichedList, pageable, videoPage.getTotalElements());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrichedVideoResponse> getEnrichedPublicCatalog(Pageable pageable) {
+        Page<Video> videoPage = videoRepository.findByStatusAndVisibility(
+                VideoStatus.READY,
+                VideoVisibility.PUBLIC,
+                pageable
+        );
+
+        if (videoPage.isEmpty()) {
+            return Page.empty(pageable);
+        }
+
+        List<UUID> distinctChannelIds = videoPage.getContent().stream()
+                .map(Video::getChannelId)
+                .distinct()
+                .toList();
+
+        Map<UUID, ChannelSummaryResponse> channelMap = fetchChannelsBatch(distinctChannelIds);
+
+        List<EnrichedVideoResponse> enrichedList = videoPage.getContent().stream()
+                .map(video -> mapToEnrichedResponse(video, channelMap))
+                .toList();
+
+        return new PageImpl<>(enrichedList, pageable, videoPage.getTotalElements());
+    }
 
     @Transactional(readOnly = true)
     public VideoResponse getVideoById(UUID videoId) {
@@ -39,13 +99,46 @@ public class VideoCatalogService {
         return page.map(StudioVideoService::mapToResponse);
     }
 
-    @Transactional(readOnly = true)
-    public Page<VideoResponse> getPublicFeed(Pageable pageable) {
-        Page<Video> page = videoRepository.findByStatusAndVisibility(
-                VideoStatus.READY,
-                VideoVisibility.PUBLIC,
-                pageable
+    private Map<UUID, ChannelSummaryResponse> fetchChannelsBatch(List<UUID> channelIds) {
+        try {
+            ApiResponse<Map<UUID, ChannelSummaryResponse>> response = channelServiceClient.getChannelsBatch(channelIds);
+            if (response != null && response.data() != null) {
+                return response.data();
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to fetch batch channel metadata via OpenFeign: {}", ex.getMessage());
+        }
+        return Collections.emptyMap();
+    }
+
+    private EnrichedVideoResponse mapToEnrichedResponse(Video video, Map<UUID, ChannelSummaryResponse> channelMap) {
+        ChannelSummaryResponse channel = channelMap.get(video.getChannelId());
+        if (channel == null) {
+            channel = new ChannelSummaryResponse(
+                    video.getChannelId(),
+                    null,
+                    "unknown_channel",
+                    "Channel Unavailable",
+                    null,
+                    0L
+            );
+        }
+
+        return new EnrichedVideoResponse(
+                video.getId(),
+                video.getTitle(),
+                video.getDescription(),
+                video.getCategory(),
+                video.getTags() != null ? new ArrayList<>(video.getTags()) : new ArrayList<>(),
+                video.getVisibility(),
+                video.getStatus(),
+                video.getDurationSeconds(),
+                video.getHlsMasterUrl(),
+                video.getThumbnailUrl(),
+                video.getViewCount(),
+                video.getLikeCount(),
+                video.getCreatedAt(),
+                channel
         );
-        return page.map(StudioVideoService::mapToResponse);
     }
 }

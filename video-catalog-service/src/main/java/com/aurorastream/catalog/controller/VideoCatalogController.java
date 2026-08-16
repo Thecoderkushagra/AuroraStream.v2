@@ -1,6 +1,6 @@
 package com.aurorastream.catalog.controller;
 
-import com.aurorastream.catalog.dto.response.VideoResponse;
+import com.aurorastream.catalog.dto.response.EnrichedVideoResponse;
 import com.aurorastream.catalog.service.VideoCatalogService;
 import com.aurorastream.common.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * Public video catalog and metadata discovery controller.
+ * Public video catalog and metadata discovery controller with creator channel enrichment.
  */
 @RestController
 @RequestMapping("/api/v1/videos")
@@ -26,13 +26,13 @@ public class VideoCatalogController {
     private final VideoCatalogService videoCatalogService;
 
     @GetMapping("/{id}")
-    public ApiResponse<VideoResponse> getVideoById(@PathVariable("id") UUID id) {
-        VideoResponse response = videoCatalogService.getVideoById(id);
+    public ApiResponse<EnrichedVideoResponse> getVideoById(@PathVariable("id") UUID id) {
+        EnrichedVideoResponse response = videoCatalogService.getEnrichedVideoById(id);
         return ApiResponse.success(response, "Video metadata retrieved successfully");
     }
 
     @GetMapping("/channel/{channelId}")
-    public ApiResponse<Page<VideoResponse>> getVideosByChannel(
+    public ApiResponse<Page<EnrichedVideoResponse>> getVideosByChannel(
             @PathVariable("channelId") UUID channelId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
@@ -42,7 +42,21 @@ public class VideoCatalogController {
                 size,
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
-        Page<VideoResponse> response = videoCatalogService.getVideosByChannel(channelId, pageRequest);
+        Page<EnrichedVideoResponse> response = videoCatalogService.getEnrichedVideosByChannel(channelId, pageRequest);
         return ApiResponse.success(response, "Channel videos retrieved successfully");
+    }
+
+    @GetMapping("/public")
+    public ApiResponse<Page<EnrichedVideoResponse>> getPublicCatalog(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        PageRequest pageRequest = PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+        Page<EnrichedVideoResponse> response = videoCatalogService.getEnrichedPublicCatalog(pageRequest);
+        return ApiResponse.success(response, "Public video catalog feed retrieved successfully");
     }
 }

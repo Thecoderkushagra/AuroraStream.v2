@@ -8,11 +8,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * AuroraStream.v2 Video Catalog Service Application.
- * Manages video metadata, presigned ingestion workflows, and transactional outbox event publishing.
+ * Manages video metadata, presigned ingestion workflows, transactional outbox event publishing,
+ * and OpenFeign inter-service creator channel metadata enrichment.
  */
 @SpringBootApplication
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = "com.aurorastream.catalog.client")
 @EnableScheduling
 public class VideoCatalogServiceApplication {
 
