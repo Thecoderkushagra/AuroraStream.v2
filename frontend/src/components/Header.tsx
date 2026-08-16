@@ -1,33 +1,119 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Bell, Video, LogOut, Settings, Sparkles } from 'lucide-react';
+import {
+  Search,
+  Bell,
+  Video,
+  LogOut,
+  Settings,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { useAuth } from '@/hooks/useAuth';
+import { searchService } from '@/services/searchService';
 import { useNavigate, Link } from 'react-router-dom';
 
 export const Header: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState<number>(-1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  const searchContainerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const debounceTimerRef = useRef<number | null>(null);
 
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Close dropdown on outside click
+  // Debounced Autocomplete Search Query (300ms)
+  useEffect(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+
+    debounceTimerRef.current = window.setTimeout(async () => {
+      try {
+        const res = await searchService.suggest(trimmed, 6);
+        if (res?.suggestions && res.suggestions.length > 0) {
+          setSuggestions(res.suggestions);
+          setShowSuggestions(true);
+          setSelectedIndex(-1);
+        } else {
+          setSuggestions([]);
+          setShowSuggestions(false);
+        }
+      } catch {
+        setSuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 300);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [searchQuery]);
+
+  // Close dropdowns on outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setShowSuggestions(false);
+      }
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsDropdownOpen(false);
       }
     };
+
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setShowSuggestions(false);
     if (searchQuery.trim()) {
-      navigate(`/explore?q=${encodeURIComponent(searchQuery.trim())}`);
+      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
+  const handleSelectSuggestion = (suggestion: string) => {
+    setSearchQuery(suggestion);
+    setShowSuggestions(false);
+    navigate(`/search?q=${encodeURIComponent(suggestion)}`);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions || suggestions.length === 0) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+    } else if (e.key === 'Enter' && selectedIndex >= 0 && selectedIndex < suggestions.length) {
+      e.preventDefault();
+      const chosen = suggestions[selectedIndex];
+      if (chosen) {
+        handleSelectSuggestion(chosen);
+      }
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
     }
   };
 
@@ -42,19 +128,44 @@ export const Header: React.FC = () => {
 
   return (
     <header className="h-16 border-b border-[#27272a] bg-[#09090b]/85 backdrop-blur-md px-6 flex items-center justify-between shrink-0 sticky top-0 z-40">
-      {/* Global Search Input */}
-      <form onSubmit={handleSearchSubmit} className="flex-1 max-w-xl">
-        <div className="relative flex items-center">
+      {/* Global Search Input with Debounced Autocomplete */}
+      <div className="flex-1 max-w-xl relative" ref={searchContainerRef}>
+        <form onSubmit={handleSearchSubmit} className="relative flex items-center">
           <Search className="w-4 h-4 text-[#71717a] absolute left-3.5 pointer-events-none" />
           <input
             type="text"
             placeholder="Search videos, creators, or tags..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
+            onKeyDown={handleKeyDown}
             className="w-full bg-[#0d0d10] border border-[#27272a] rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder:text-[#52525b] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
           />
-        </div>
-      </form>
+        </form>
+
+        {/* Live Autocomplete Suggestions Dropdown */}
+        {showSuggestions && suggestions.length > 0 && (
+          <div className="absolute top-12 left-0 right-0 rounded-2xl bg-[#121215] border border-[#27272a] p-2 shadow-2xl z-50 flex flex-col gap-1 backdrop-blur-xl">
+            <div className="text-[10px] font-bold text-[#71717a] uppercase tracking-wider px-3 py-1">
+              Suggestions
+            </div>
+            {suggestions.map((suggestion, idx) => (
+              <div
+                key={idx}
+                onClick={() => handleSelectSuggestion(suggestion)}
+                className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs cursor-pointer transition-colors ${
+                  selectedIndex === idx
+                    ? 'bg-[#2563eb] text-white font-semibold'
+                    : 'text-[#d4d4d8] hover:bg-[#18181b] hover:text-white'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5 text-[#71717a] shrink-0" />
+                <span className="truncate">{suggestion}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Action Buttons & Auth Controls */}
       <div className="flex items-center gap-3 ml-4">

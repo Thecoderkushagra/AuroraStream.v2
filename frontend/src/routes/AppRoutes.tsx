@@ -6,6 +6,9 @@ import { GuestRoute } from '@/components/GuestRoute';
 
 import { HomePage } from '@/features/home/HomePage';
 import { ExplorePage } from '@/features/explore/ExplorePage';
+import { SearchPage } from '@/features/search/SearchPage';
+import { WatchPage } from '@/features/watch/WatchPage';
+import { ChannelProfilePage } from '@/features/channel/ChannelProfilePage';
 import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage';
 import { WatchHistoryPage } from '@/features/library/WatchHistoryPage';
 import { MyListPage } from '@/features/library/MyListPage';
@@ -37,9 +40,12 @@ export const AppRoutes: React.FC = () => {
 
       {/* Main App Layout */}
       <Route path="/" element={<RootLayout />}>
-        {/* Public Browsing Routes */}
+        {/* Public Browsing & Discovery */}
         <Route index element={<HomePage />} />
         <Route path="explore" element={<ExplorePage />} />
+        <Route path="search" element={<SearchPage />} />
+        <Route path="watch/:videoId" element={<WatchPage />} />
+        <Route path="channel/:channelId" element={<ChannelProfilePage />} />
 
         {/* Authenticated Protected Routes */}
         <Route

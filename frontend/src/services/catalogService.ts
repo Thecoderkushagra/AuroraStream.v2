@@ -37,11 +37,37 @@ export const catalogService = {
   },
 
   /**
+   * Fetches related videos recommendation ("Up Next") via GET /api/v1/feed/related/{videoId}.
+   */
+  async getRelatedVideos(videoId: string, limit = 10): Promise<RecommendedVideoResponse[]> {
+    const response = await apiClient.get<ApiResponse<RecommendedVideoResponse[]>>(
+      `/api/v1/feed/related/${videoId}`,
+      {
+        params: { limit },
+      }
+    );
+    return response.data.data;
+  },
+
+  /**
    * Fetches enriched video details by ID.
    */
   async getVideoById(id: string): Promise<EnrichedVideoResponse> {
     const response = await apiClient.get<ApiResponse<EnrichedVideoResponse>>(
       `/api/v1/videos/${id}`
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Fetches paginated public videos published by a creator channel.
+   */
+  async getVideosByChannel(channelId: string, page = 0, size = 12): Promise<Page<EnrichedVideoResponse>> {
+    const response = await apiClient.get<ApiResponse<Page<EnrichedVideoResponse>>>(
+      `/api/v1/videos/channel/${channelId}`,
+      {
+        params: { page, size },
+      }
     );
     return response.data.data;
   },
