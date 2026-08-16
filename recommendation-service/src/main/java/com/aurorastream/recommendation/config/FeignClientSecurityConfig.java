@@ -30,6 +30,7 @@ public class FeignClientSecurityConfig {
                 forwardHeader(request, template, SecurityConstants.HEADER_USER_EMAIL);
                 forwardHeader(request, template, SecurityConstants.HEADER_USER_ROLES);
                 forwardHeader(request, template, SecurityConstants.HEADER_TRACE_ID);
+                forwardHeader(request, template, "traceparent");
             }
 
             if (!template.headers().containsKey(SecurityConstants.HEADER_TRACE_ID)) {

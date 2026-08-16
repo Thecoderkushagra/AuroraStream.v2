@@ -125,6 +125,32 @@ public class StudioVideoService {
         return mapToResponse(updatedVideo);
     }
 
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<VideoResponse> getChannelVideos(UUID channelId, org.springframework.data.domain.Pageable pageable) {
+        return videoRepository.findByChannelId(channelId, pageable).map(StudioVideoService::mapToResponse);
+    }
+
+    @Transactional
+    public void deleteVideo(UUID channelId, UUID videoId) {
+        Video video = videoRepository.findByIdAndChannelId(videoId, channelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Video", "id", videoId));
+        videoRepository.delete(video);
+        log.info("Deleted video id={} by channelId={}", videoId, channelId);
+    }
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<VideoResponse> getAllVideosAdmin(org.springframework.data.domain.Pageable pageable) {
+        return videoRepository.findAll(pageable).map(StudioVideoService::mapToResponse);
+    }
+
+    @Transactional
+    public void takedownVideoAdmin(UUID videoId) {
+        Video video = videoRepository.findById(videoId)
+                .orElseThrow(() -> new ResourceNotFoundException("Video", "id", videoId));
+        videoRepository.delete(video);
+        log.warn("ADMIN TAKEDOWN: Deleted video id={}", videoId);
+    }
+
     public static VideoResponse mapToResponse(Video video) {
         return new VideoResponse(
                 video.getId(),

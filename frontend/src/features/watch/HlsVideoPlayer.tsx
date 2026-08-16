@@ -2,6 +2,7 @@ import React, {useState, useRef, useEffect, useCallback} from 'react';
 import Hls from 'hls.js';
 import {useAuth} from '@/hooks/useAuth';
 import {engagementService} from '@/services/engagementService';
+import {analytics} from '@/services/analytics';
 import {Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings, RotateCcw, Check, Sparkles,} from 'lucide-react';
 import {cn} from '@/utils/cn';
 
@@ -28,6 +29,8 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
   const hlsRef = useRef<Hls | null>(null);
   const heartbeatTimerRef = useRef<number | null>(null);
   const controlsTimeoutRef = useRef<number | null>(null);
+  const hasStartedPlaybackRef = useRef<boolean>(false);
+  const trackedMilestonesRef = useRef<Set<number>>(new Set());
 
   // Player States
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -182,6 +185,10 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
         });
     }
 
+    // Reset tracking flags on source change
+    hasStartedPlaybackRef.current = false;
+    trackedMilestonesRef.current.clear();
+
     // Cleanup on unmount or src/videoId change
     return () => {
       stopHeartbeatLoop();
@@ -203,6 +210,14 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
     const onPlay = () => {
       setIsPlaying(true);
       startHeartbeatLoop();
+      if (!hasStartedPlaybackRef.current) {
+        hasStartedPlaybackRef.current = true;
+        analytics.trackVideoStart(
+          videoId,
+          title || 'Video',
+          Math.floor(video.duration || 0)
+        );
+      }
     };
 
     const onPause = () => {
@@ -221,6 +236,19 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
 
     const onTimeUpdate = () => {
       setCurrentTime(video.currentTime);
+
+      // Track retention milestones (25%, 50%, 75%, 100%)
+      if (video.duration > 0) {
+        const pct = (video.currentTime / video.duration) * 100;
+        const milestones = [25, 50, 75, 100];
+        for (const m of milestones) {
+          if (pct >= m && !trackedMilestonesRef.current.has(m)) {
+            trackedMilestonesRef.current.add(m);
+            analytics.trackVideoMilestone(videoId, m, Math.floor(video.currentTime));
+          }
+        }
+      }
+
       // Compute buffered end
       if (video.buffered.length > 0) {
         for (let i = 0; i < video.buffered.length; i++) {
@@ -242,6 +270,7 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
     const onVideoEnd = () => {
       setIsPlaying(false);
       stopHeartbeatLoop();
+      analytics.trackVideoComplete(videoId, Math.floor(video.duration || 0));
       if (onEnded) onEnded();
     };
 
@@ -364,6 +393,10 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
   };
 
   const changeQuality = (levelIndex: number) => {
+    const fromLabel = currentQuality === -1 ? 'Auto' : (qualityLevels.find(q => q.index === currentQuality)?.label || `${currentQuality}p`);
+    const toLabel = levelIndex === -1 ? 'Auto' : (qualityLevels.find(q => q.index === levelIndex)?.label || `${levelIndex}p`);
+    analytics.trackVideoQualitySwitch(videoId, fromLabel, toLabel);
+
     if (hlsRef.current) {
       hlsRef.current.currentLevel = levelIndex;
       setCurrentQuality(levelIndex);

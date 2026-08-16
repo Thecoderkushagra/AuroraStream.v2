@@ -24,12 +24,7 @@ import java.util.UUID;
  * User account persistence entity.
  */
 @Entity
-@Table(
-        name = "users",
-        indexes = {
-                @Index(name = "idx_users_email", columnList = "email")
-        }
-)
+@Table(name = "users", indexes = {@Index(name = "idx_users_email", columnList = "email")})
 @Getter
 @Setter
 @NoArgsConstructor

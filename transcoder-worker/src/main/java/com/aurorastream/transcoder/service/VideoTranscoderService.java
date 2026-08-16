@@ -9,6 +9,10 @@ import com.aurorastream.transcoder.engine.FfprobeService;
 import com.aurorastream.transcoder.engine.MediaMetadata;
 import com.aurorastream.transcoder.storage.TranscoderStorageService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -40,8 +44,16 @@ public class VideoTranscoderService {
     private final TranscoderProperties transcoderProperties;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
+    private final MeterRegistry meterRegistry;
 
     private final Set<UUID> activeJobs = ConcurrentHashMap.newKeySet();
+
+    @PostConstruct
+    public void initMetrics() {
+        Gauge.builder("transcoder.active.jobs", activeJobs, Set::size)
+                .description("Number of active concurrent video transcoding jobs")
+                .register(meterRegistry);
+    }
 
     public void processVideo(VideoUploadedEvent event) {
         UUID videoId = event.videoId();
@@ -67,7 +79,13 @@ public class VideoTranscoderService {
             MediaMetadata metadata = ffprobeService.probe(rawInputFile);
 
             // 3. Transcode into 1080p, 720p, and 360p HLS variant directory
+            Timer.Sample transcodeTimer = Timer.start(meterRegistry);
             ffmpegTranscoderEngine.transcodeToHls(rawInputFile, hlsOutputDir);
+            transcodeTimer.stop(Timer.builder("ffmpeg.transcode.duration")
+                    .description("Duration of FFmpeg video transcoding")
+                    .tag("resolution", "multi-bitrate")
+                    .publishPercentiles(0.5, 0.9, 0.95, 0.99)
+                    .register(meterRegistry));
 
             // 4. Upload HLS directory to MinIO S3
             String masterManifestKey = transcoderStorageService.uploadHlsDirectory(videoId, hlsOutputDir);

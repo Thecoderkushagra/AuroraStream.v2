@@ -30,6 +30,7 @@ public class FeignClientSecurityConfig {
                 propagateHeader(request, requestTemplate, SecurityConstants.HEADER_USER_EMAIL);
                 propagateHeader(request, requestTemplate, SecurityConstants.HEADER_USER_ROLES);
                 propagateHeader(request, requestTemplate, SecurityConstants.HEADER_TRACE_ID);
+                propagateHeader(request, requestTemplate, "traceparent");
             }
         };
     }

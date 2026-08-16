@@ -7,6 +7,7 @@ import {
   Settings,
   Sparkles,
   TrendingUp,
+  ShieldAlert,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
@@ -238,6 +239,17 @@ export const Header: React.FC = () => {
                     <Sparkles className="w-4 h-4 text-sky-400" />
                     <span>Creator Studio</span>
                   </Link>
+
+                  {(user?.role === 'ADMIN' || user?.role === 'MASTER_ADMIN') && (
+                    <Link
+                      to="/admin"
+                      onClick={() => setIsDropdownOpen(false)}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-red-400 hover:text-red-300 hover:bg-red-950/30 transition-colors"
+                    >
+                      <ShieldAlert className="w-4 h-4" />
+                      <span>Admin Control Panel</span>
+                    </Link>
+                  )}
 
                   <div className="border-t border-[#27272a] my-1" />
 

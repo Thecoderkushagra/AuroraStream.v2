@@ -10,6 +10,7 @@ import {
   Settings,
   Sparkles,
   LogIn,
+  ShieldAlert,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { useAuth } from '@/hooks/useAuth';
@@ -38,9 +39,15 @@ const studioNavItems: NavItem[] = [
   { label: 'Settings', path: '/settings', icon: Settings, requiresAuth: true },
 ];
 
+const adminNavItems: NavItem[] = [
+  { label: 'Admin Panel', path: '/admin', icon: ShieldAlert, requiresAuth: true },
+];
+
 export const Sidebar: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'MASTER_ADMIN';
 
   const renderNavLinks = (items: NavItem[]) => {
     return items.map((item) => {
@@ -109,13 +116,24 @@ export const Sidebar: React.FC = () => {
           <nav className="flex flex-col">{renderNavLinks(libraryNavItems)}</nav>
         </div>
 
-        {/* Studio & System Section */}
+        {/* Studio Section */}
         <div className="flex flex-col mt-6">
           <div className="text-[11px] font-bold text-[#71717a] uppercase tracking-widest px-3 mb-1.5">
             Manage
           </div>
           <nav className="flex flex-col">{renderNavLinks(studioNavItems)}</nav>
         </div>
+
+        {/* Admin Section (Restricted RBAC) */}
+        {isAdmin && (
+          <div className="flex flex-col mt-6">
+            <div className="text-[11px] font-bold text-red-400 uppercase tracking-widest px-3 mb-1.5 flex items-center gap-1.5">
+              <ShieldAlert className="w-3 h-3 text-red-400" />
+              <span>Administration</span>
+            </div>
+            <nav className="flex flex-col">{renderNavLinks(adminNavItems)}</nav>
+          </div>
+        )}
       </div>
 
       {/* Bottom User Profile / Auth Action Section */}

@@ -97,4 +97,55 @@ public class UserService {
         userRepository.save(user);
         log.info("Password successfully changed for user {}", userId);
     }
+
+    /**
+     * Admin: Retrieves all users with channel details and pagination.
+     */
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<UserProfileResponse> getAllUsersAdmin(org.springframework.data.domain.Pageable pageable) {
+        return userRepository.findAll(pageable).map(user -> {
+            Channel channel = channelRepository.findByUserId(user.getId()).orElse(null);
+            ChannelSummaryResponse channelSummary = channel != null ? new ChannelSummaryResponse(
+                    channel.getId(),
+                    channel.getUserId(),
+                    channel.getHandle(),
+                    channel.getName(),
+                    channel.getAvatarUrl(),
+                    channel.getSubscriberCount()
+            ) : null;
+
+            return new UserProfileResponse(
+                    user.getId(),
+                    user.getEmail(),
+                    user.getRole(),
+                    user.getStatus(),
+                    channelSummary,
+                    user.getCreatedAt()
+            );
+        });
+    }
+
+    /**
+     * Admin: Updates role of a specific user.
+     */
+    @Transactional
+    public void updateUserRole(UUID targetUserId, com.aurorastream.auth.entity.UserRole newRole) {
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+        user.setRole(newRole);
+        userRepository.save(user);
+        log.info("ADMIN: Updated role of user {} to {}", targetUserId, newRole);
+    }
+
+    /**
+     * Admin: Updates status of a specific user.
+     */
+    @Transactional
+    public void updateUserStatus(UUID targetUserId, com.aurorastream.auth.entity.UserStatus newStatus) {
+        User user = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+        user.setStatus(newStatus);
+        userRepository.save(user);
+        log.info("ADMIN: Updated status of user {} to {}", targetUserId, newStatus);
+    }
 }

@@ -36,7 +36,7 @@ spring:
         - id: auth-user-service
           uri: lb://auth-user-service
           predicates:
-            - Path=/api/v1/auth/**, /api/v1/users/**, /api/v1/channels/**
+            - Path=/api/v1/auth/**, /api/v1/users/**, /api/v1/channels/**, /api/v1/admin/users/**
           filters:
             - name: RequestRateLimiter
               args:
@@ -49,7 +49,7 @@ spring:
         - id: video-catalog-service
           uri: lb://video-catalog-service
           predicates:
-            - Path=/api/v1/videos/**, /api/v1/studio/**
+            - Path=/api/v1/videos/**, /api/v1/studio/**, /api/v1/admin/videos/**
           filters:
             - name: RequestRateLimiter
               args:
@@ -112,9 +112,28 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,gateway
+        include: health,info,metrics,gateway,prometheus
   endpoint:
     health:
       show-details: always
     gateway:
       enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+

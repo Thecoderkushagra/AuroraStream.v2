@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { RootLayout } from '@/layouts/RootLayout';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { GuestRoute } from '@/components/GuestRoute';
+import { AdminRoute } from '@/components/AdminRoute';
 
 import { HomePage } from '@/features/home/HomePage';
 import { ExplorePage } from '@/features/explore/ExplorePage';
@@ -13,6 +14,7 @@ import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage';
 import { WatchHistoryPage } from '@/features/library/WatchHistoryPage';
 import { MyListPage } from '@/features/library/MyListPage';
 import { StudioDashboardPage } from '@/features/studio/StudioDashboardPage';
+import { AdminDashboardPage } from '@/features/admin/AdminDashboardPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
@@ -86,6 +88,16 @@ export const AppRoutes: React.FC = () => {
             <ProtectedRoute>
               <SettingsPage />
             </ProtectedRoute>
+          }
+        />
+
+        {/* Restricted Admin RBAC Route */}
+        <Route
+          path="admin"
+          element={
+            <AdminRoute>
+              <AdminDashboardPage />
+            </AdminRoute>
           }
         />
 

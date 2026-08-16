@@ -1,0 +1,73 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  scrape_timeout: 8s
+
+scrape_configs:
+  # 1. Prometheus Self Scrape
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # 2. Spring Cloud API Gateway
+  - job_name: 'gateway-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+    relabel_configs:
+      - target_label: application
+        replacement: gateway-service
+
+  # 3. Auth & User Service
+  - job_name: 'auth-user-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8081']
+    relabel_configs:
+      - target_label: application
+        replacement: auth-user-service
+
+  # 4. Video Catalog Service
+  - job_name: 'video-catalog-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8082']
+    relabel_configs:
+      - target_label: application
+        replacement: video-catalog-service
+
+  # 5. Engagement Service
+  - job_name: 'engagement-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8083']
+    relabel_configs:
+      - target_label: application
+        replacement: engagement-service
+
+  # 6. Transcoder Worker Service
+  - job_name: 'transcoder-worker'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8084']
+    relabel_configs:
+      - target_label: application
+        replacement: transcoder-worker
+
+  # 7. Search Service
+  - job_name: 'search-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8085']
+    relabel_configs:
+      - target_label: application
+        replacement: search-service
+
+  # 8. Recommendation Service
+  - job_name: 'recommendation-service'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8086']
+    relabel_configs:
+      - target_label: application
+        replacement: recommendation-service

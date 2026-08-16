@@ -1,0 +1,43 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: varlogs
+          __path__: /var/log/*log
+
+  - job_name: docker
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: docker-containers
+          __path__: /var/lib/docker/containers/*/*-json.log
+    pipeline_stages:
+      - json:
+          expressions:
+            output: log
+            stream: stream
+            attrs: attrs
+            tag: attrs.tag
+      - regex:
+          expression: '(?P<level>[A-Z]+)\s+\[(?P<application>[a-zA-Z0-9_-]+),(?P<traceId>[a-zA-Z0-9_-]*),(?P<spanId>[a-zA-Z0-9_-]*)\]'
+          source: output
+      - labels:
+          level:
+          application:
+          traceId:
+          spanId:
+      - output:
+          source: output

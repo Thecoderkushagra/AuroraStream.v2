@@ -4,6 +4,7 @@ import { searchService } from '@/services/searchService';
 import { type SearchResponse } from '@/types/search';
 import { VideoCard } from '@/components/VideoCard';
 import { Badge } from '@/components/ui/Badge';
+import { analytics } from '@/services/analytics';
 import { Search, Filter, Loader2 } from 'lucide-react';
 
 export const SearchPage: React.FC = () => {
@@ -29,6 +30,9 @@ export const SearchPage: React.FC = () => {
         );
         if (isMounted) {
           setSearchResult(res);
+          if (query) {
+            analytics.trackSearch(query, res.totalHits);
+          }
         }
       } catch (err) {
         console.error('Search failed:', err);
