@@ -34,6 +34,14 @@ application:
     access-token-expiration-ms: ${JWT_EXPIRATION_MS:900000}
     refresh-token-expiration-ms: ${JWT_REFRESH_EXPIRATION_MS:604800000}
 
+aurora:
+  bootstrap-admin:
+    enabled: ${BOOTSTRAP_ADMIN_ENABLED:true}
+    email: ${BOOTSTRAP_ADMIN_EMAIL:admin@aurora.stream}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:AdminPassword123!}
+    name: ${BOOTSTRAP_ADMIN_NAME:Master Administrator}
+    handle: ${BOOTSTRAP_ADMIN_HANDLE:masteradmin}
+
 eureka:
   client:
     service-url:

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/hooks/useAuth';
 import { adminService } from '@/services/adminService';
 import { type AdminUserListItem } from '@/types/admin';
 import { type StudioVideoItem } from '@/types/studio';
@@ -17,11 +18,14 @@ import {
   Loader2,
   RefreshCw,
   ExternalLink,
+  Lock,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user: currentUser } = useAuth();
+  const isCurrentUserMasterAdmin = currentUser?.role === 'MASTER_ADMIN';
 
   const [activeTab, setActiveTab] = useState<'users' | 'videos'>('users');
   const [users, setUsers] = useState<AdminUserListItem[]>([]);
@@ -255,87 +259,107 @@ export const AdminDashboardPage: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#27272a] text-xs">
-                  {filteredUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-[#18181b]/50 transition-colors">
-                      {/* Avatar & Channel */}
-                      <td className="py-4 px-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden">
-                            {u.channel?.avatarUrl ? (
-                              <img src={u.channel.avatarUrl} alt={u.channel.name} className="w-full h-full object-cover" />
-                            ) : (
-                              (u.channel?.name || u.email).substring(0, 2).toUpperCase()
-                            )}
+                  {filteredUsers.map((u) => {
+                    const isProtected = u.role === 'MASTER_ADMIN' || (u.role === 'ADMIN' && !isCurrentUserMasterAdmin);
+                    const isSelf = u.id === currentUser?.id;
+
+                    return (
+                      <tr key={u.id} className="hover:bg-[#18181b]/50 transition-colors">
+                        {/* Avatar & Channel */}
+                        <td className="py-4 px-6">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden">
+                              {u.channel?.avatarUrl ? (
+                                <img src={u.channel.avatarUrl} alt={u.channel.name} className="w-full h-full object-cover" />
+                              ) : (
+                                (u.channel?.name || u.email).substring(0, 2).toUpperCase()
+                              )}
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-white truncate">{u.channel?.name || 'No Channel'}</span>
+                                {isProtected && (
+                                  <span title="Protected Account">
+                                    <Lock className="w-3 h-3 text-[#71717a]" />
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[11px] text-[#71717a]">@{u.channel?.handle || 'user'}</span>
+                            </div>
                           </div>
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-bold text-white truncate">{u.channel?.name || 'No Channel'}</span>
-                            <span className="text-[11px] text-[#71717a]">@{u.channel?.handle || 'user'}</span>
-                          </div>
-                        </div>
-                      </td>
+                        </td>
 
-                      {/* Email */}
-                      <td className="py-4 px-4 text-[#d4d4d8] font-mono">
-                        {u.email}
-                      </td>
+                        {/* Email */}
+                        <td className="py-4 px-4 text-[#d4d4d8] font-mono">
+                          {u.email}
+                        </td>
 
-                      {/* Role Selector */}
-                      <td className="py-4 px-4">
-                        <select
-                          value={u.role}
-                          disabled={isUpdating || u.role === 'MASTER_ADMIN'}
-                          onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
-                          className="bg-[#0d0d10] border border-[#27272a] rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-blue-500"
-                        >
-                          <option value="USER">USER</option>
-                          <option value="CREATOR">CREATOR</option>
-                          <option value="ADMIN">ADMIN</option>
-                          {u.role === 'MASTER_ADMIN' && <option value="MASTER_ADMIN">MASTER_ADMIN</option>}
-                        </select>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-4 px-4">
-                        {u.status === 'ACTIVE' ? (
-                          <Badge variant="active">ACTIVE</Badge>
-                        ) : u.status === 'SUSPENDED' ? (
-                          <Badge variant="deactivated">SUSPENDED</Badge>
-                        ) : (
-                          <Badge variant="default">{u.status}</Badge>
-                        )}
-                      </td>
-
-                      {/* Date */}
-                      <td className="py-4 px-4 text-[#71717a]">
-                        {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Recent'}
-                      </td>
-
-                      {/* Status Toggle Action */}
-                      <td className="py-4 px-6 text-right">
-                        {u.role !== 'MASTER_ADMIN' && (
-                          <Button
-                            variant={u.status === 'ACTIVE' ? 'destructive' : 'secondary'}
-                            size="sm"
-                            onClick={() => handleStatusToggle(u.id, u.status)}
-                            disabled={isUpdating}
-                            className="text-[11px] h-7 px-2.5"
+                        {/* Role Selector */}
+                        <td className="py-4 px-4">
+                          <select
+                            value={u.role}
+                            disabled={isUpdating || isProtected || isSelf}
+                            title={isProtected ? 'Protected Account' : isSelf ? 'Cannot modify own role' : 'Select user role'}
+                            onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
+                            className="bg-[#0d0d10] border border-[#27272a] rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            {u.status === 'ACTIVE' ? (
-                              <>
-                                <Ban className="w-3 h-3 mr-1" />
-                                <span>Suspend</span>
-                              </>
-                            ) : (
-                              <>
-                                <CheckCircle2 className="w-3 h-3 mr-1" />
-                                <span>Activate</span>
-                              </>
-                            )}
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                            <option value="USER">USER</option>
+                            <option value="CREATOR">CREATOR</option>
+                            {isCurrentUserMasterAdmin && <option value="ADMIN">ADMIN</option>}
+                            {isCurrentUserMasterAdmin && <option value="MASTER_ADMIN">MASTER_ADMIN</option>}
+                            {!isCurrentUserMasterAdmin && u.role === 'ADMIN' && <option value="ADMIN" disabled>ADMIN</option>}
+                            {!isCurrentUserMasterAdmin && u.role === 'MASTER_ADMIN' && <option value="MASTER_ADMIN" disabled>MASTER_ADMIN</option>}
+                          </select>
+                        </td>
+
+                        {/* Status */}
+                        <td className="py-4 px-4">
+                          {u.status === 'ACTIVE' ? (
+                            <Badge variant="active">ACTIVE</Badge>
+                          ) : u.status === 'SUSPENDED' ? (
+                            <Badge variant="deactivated">SUSPENDED</Badge>
+                          ) : (
+                            <Badge variant="default">{u.status}</Badge>
+                          )}
+                        </td>
+
+                        {/* Date */}
+                        <td className="py-4 px-4 text-[#71717a]">
+                          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'Recent'}
+                        </td>
+
+                        {/* Status Toggle Action */}
+                        <td className="py-4 px-6 text-right">
+                          {isProtected || isSelf ? (
+                            <span className="text-[11px] font-semibold text-[#71717a] flex items-center justify-end gap-1 select-none" title={isSelf ? 'Cannot suspend own account' : 'Protected Account'}>
+                              <Lock className="w-3 h-3" />
+                              <span>Protected</span>
+                            </span>
+                          ) : (
+                            <Button
+                              variant={u.status === 'ACTIVE' ? 'destructive' : 'secondary'}
+                              size="sm"
+                              onClick={() => handleStatusToggle(u.id, u.status)}
+                              disabled={isUpdating}
+                              className="text-[11px] h-7 px-2.5"
+                            >
+                              {u.status === 'ACTIVE' ? (
+                                <>
+                                  <Ban className="w-3 h-3 mr-1" />
+                                  <span>Suspend</span>
+                                </>
+                              ) : (
+                                <>
+                                  <CheckCircle2 className="w-3 h-3 mr-1" />
+                                  <span>Activate</span>
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

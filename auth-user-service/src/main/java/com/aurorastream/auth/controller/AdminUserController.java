@@ -55,7 +55,10 @@ public class AdminUserController {
             @Valid @RequestBody UpdateUserRoleRequest request
     ) {
         verifyAdminAccess(userId, roles);
-        userService.updateUserRole(targetUserId, request.role());
+        if ((request.role() == com.aurorastream.auth.entity.UserRole.ADMIN || request.role() == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN) && !isMasterAdmin(roles)) {
+            throw new ForbiddenException("Forbidden: Only MASTER_ADMIN can grant administrative privileges");
+        }
+        userService.updateUserRole(targetUserId, request.role(), roles, userId);
         return ApiResponse.success(null, "User role updated successfully");
     }
 
@@ -67,7 +70,7 @@ public class AdminUserController {
             @Valid @RequestBody UpdateUserStatusRequest request
     ) {
         verifyAdminAccess(userId, roles);
-        userService.updateUserStatus(targetUserId, request.status());
+        userService.updateUserStatus(targetUserId, request.status(), roles, userId);
         return ApiResponse.success(null, "User status updated successfully");
     }
 
@@ -78,5 +81,9 @@ public class AdminUserController {
         if (roles == null || (!roles.contains("ADMIN") && !roles.contains("MASTER_ADMIN"))) {
             throw new ForbiddenException("Administrative privileges are required for this action");
         }
+    }
+
+    private boolean isMasterAdmin(String roles) {
+        return roles != null && roles.contains("MASTER_ADMIN");
     }
 }

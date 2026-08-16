@@ -8,6 +8,7 @@ import com.aurorastream.auth.entity.Channel;
 import com.aurorastream.auth.entity.User;
 import com.aurorastream.auth.repository.ChannelRepository;
 import com.aurorastream.auth.repository.UserRepository;
+import com.aurorastream.common.exception.ForbiddenException;
 import com.aurorastream.common.exception.ResourceNotFoundException;
 import com.aurorastream.common.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
@@ -126,26 +127,66 @@ public class UserService {
     }
 
     /**
-     * Admin: Updates role of a specific user.
+     * Admin: Updates role of a specific user with strict RBAC hierarchy checks.
      */
     @Transactional
-    public void updateUserRole(UUID targetUserId, com.aurorastream.auth.entity.UserRole newRole) {
+    public void updateUserRole(UUID targetUserId, com.aurorastream.auth.entity.UserRole newRole, String callerRoles, UUID callerId) {
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+
+        com.aurorastream.auth.entity.UserRole previousRole = user.getRole();
+        boolean isCallerMasterAdmin = callerRoles != null && callerRoles.contains("MASTER_ADMIN");
+
+        // 1. Privilege Escalation Rule: Only MASTER_ADMIN can grant administrative roles (ADMIN / MASTER_ADMIN)
+        if ((newRole == com.aurorastream.auth.entity.UserRole.ADMIN || newRole == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN) && !isCallerMasterAdmin) {
+            throw new ForbiddenException("Forbidden: Only MASTER_ADMIN can grant administrative privileges");
+        }
+
+        // 2. Target Protection Rule: If target is MASTER_ADMIN, only MASTER_ADMIN can modify their role
+        if (previousRole == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN && !isCallerMasterAdmin) {
+            throw new ForbiddenException("Forbidden: Only MASTER_ADMIN can modify a MASTER_ADMIN account");
+        }
+
+        // 3. Target Protection Rule: Standard ADMIN cannot demote another ADMIN
+        if (previousRole == com.aurorastream.auth.entity.UserRole.ADMIN && !isCallerMasterAdmin && !targetUserId.equals(callerId)) {
+            throw new ForbiddenException("Forbidden: Standard ADMIN cannot demote another ADMIN account");
+        }
+
+        // 4. Self-Demotion Rule: Sole remaining MASTER_ADMIN cannot demote themselves
+        if (previousRole == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN && newRole != com.aurorastream.auth.entity.UserRole.MASTER_ADMIN) {
+            long masterAdminCount = userRepository.countByRole(com.aurorastream.auth.entity.UserRole.MASTER_ADMIN);
+            if (masterAdminCount <= 1) {
+                throw new ForbiddenException("Forbidden: Cannot demote the sole remaining MASTER_ADMIN account");
+            }
+        }
+
         user.setRole(newRole);
         userRepository.save(user);
-        log.info("ADMIN: Updated role of user {} to {}", targetUserId, newRole);
+        log.info("🛡️ User [{}] role changed from [{}] to [{}] by caller [{}]", targetUserId, previousRole, newRole, callerId);
     }
 
     /**
-     * Admin: Updates status of a specific user.
+     * Admin: Updates status of a specific user with target protection rules.
      */
     @Transactional
-    public void updateUserStatus(UUID targetUserId, com.aurorastream.auth.entity.UserStatus newStatus) {
+    public void updateUserStatus(UUID targetUserId, com.aurorastream.auth.entity.UserStatus newStatus, String callerRoles, UUID callerId) {
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", targetUserId));
+
+        boolean isCallerMasterAdmin = callerRoles != null && callerRoles.contains("MASTER_ADMIN");
+
+        // 1. Target Protection Rule: Standard ADMIN cannot suspend/modify another ADMIN or MASTER_ADMIN
+        if ((user.getRole() == com.aurorastream.auth.entity.UserRole.ADMIN || user.getRole() == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN) && !isCallerMasterAdmin) {
+            throw new ForbiddenException("Forbidden: Only MASTER_ADMIN can modify the status of administrative accounts");
+        }
+
+        // 2. Self-Suspension Rule: MASTER_ADMIN cannot suspend their own account
+        if (user.getRole() == com.aurorastream.auth.entity.UserRole.MASTER_ADMIN && targetUserId.equals(callerId) && newStatus != com.aurorastream.auth.entity.UserStatus.ACTIVE) {
+            throw new ForbiddenException("Forbidden: Cannot suspend your own MASTER_ADMIN account");
+        }
+
         user.setStatus(newStatus);
         userRepository.save(user);
-        log.info("ADMIN: Updated status of user {} to {}", targetUserId, newStatus);
+        log.info("🛡️ User [{}] status changed to [{}] by caller [{}]", targetUserId, newStatus, callerId);
     }
 }
