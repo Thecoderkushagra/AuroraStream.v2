@@ -74,6 +74,7 @@ public class MyListService {
                                 null,
                                 "Video Unavailable",
                                 "General",
+                                java.util.Collections.emptyList(),
                                 0,
                                 null,
                                 null,

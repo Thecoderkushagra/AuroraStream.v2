@@ -11,7 +11,7 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
  */
 @SpringBootApplication
 @EnableDiscoveryClient
-@EnableFeignClients
+@EnableFeignClients(basePackages = "com.aurorastream.recommendation.client")
 public class RecommendationServiceApplication {
 
     public static void main(String[] args) {

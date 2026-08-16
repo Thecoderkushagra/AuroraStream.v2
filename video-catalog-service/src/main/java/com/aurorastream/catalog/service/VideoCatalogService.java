@@ -110,6 +110,7 @@ public class VideoCatalogService {
                                 video.getChannelId(),
                                 video.getTitle(),
                                 video.getCategory(),
+                                video.getTags(),
                                 video.getDurationSeconds(),
                                 video.getThumbnailUrl(),
                                 video.getHlsMasterUrl(),

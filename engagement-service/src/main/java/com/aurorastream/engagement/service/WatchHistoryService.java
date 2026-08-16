@@ -53,6 +53,7 @@ public class WatchHistoryService {
                                 null,
                                 "Video Unavailable",
                                 "General",
+                                java.util.Collections.emptyList(),
                                 archive.getDurationSeconds(),
                                 null,
                                 null,
