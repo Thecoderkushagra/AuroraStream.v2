@@ -1,6 +1,9 @@
 import React from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { RootLayout } from '@/layouts/RootLayout';
+import { ProtectedRoute } from '@/components/ProtectedRoute';
+import { GuestRoute } from '@/components/GuestRoute';
+
 import { HomePage } from '@/features/home/HomePage';
 import { ExplorePage } from '@/features/explore/ExplorePage';
 import { SubscriptionsPage } from '@/features/subscriptions/SubscriptionsPage';
@@ -8,18 +11,79 @@ import { WatchHistoryPage } from '@/features/library/WatchHistoryPage';
 import { MyListPage } from '@/features/library/MyListPage';
 import { StudioDashboardPage } from '@/features/studio/StudioDashboardPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { RegisterPage } from '@/features/auth/RegisterPage';
 
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
+      {/* Guest Authentication Routes */}
+      <Route
+        path="/login"
+        element={
+          <GuestRoute>
+            <LoginPage />
+          </GuestRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <GuestRoute>
+            <RegisterPage />
+          </GuestRoute>
+        }
+      />
+
+      {/* Main App Layout */}
       <Route path="/" element={<RootLayout />}>
+        {/* Public Browsing Routes */}
         <Route index element={<HomePage />} />
         <Route path="explore" element={<ExplorePage />} />
-        <Route path="subscriptions" element={<SubscriptionsPage />} />
-        <Route path="library/history" element={<WatchHistoryPage />} />
-        <Route path="mylist" element={<MyListPage />} />
-        <Route path="studio" element={<StudioDashboardPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+
+        {/* Authenticated Protected Routes */}
+        <Route
+          path="subscriptions"
+          element={
+            <ProtectedRoute>
+              <SubscriptionsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="library/history"
+          element={
+            <ProtectedRoute>
+              <WatchHistoryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="mylist"
+          element={
+            <ProtectedRoute>
+              <MyListPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="studio"
+          element={
+            <ProtectedRoute>
+              <StudioDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="settings"
+          element={
+            <ProtectedRoute>
+              <SettingsPage />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Catch-all redirect */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

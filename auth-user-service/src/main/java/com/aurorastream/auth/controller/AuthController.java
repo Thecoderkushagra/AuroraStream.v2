@@ -5,12 +5,15 @@ import com.aurorastream.auth.dto.request.RefreshTokenRequest;
 import com.aurorastream.auth.dto.request.RegisterRequest;
 import com.aurorastream.auth.dto.response.AuthResponse;
 import com.aurorastream.auth.dto.response.TokenRefreshResponse;
+import com.aurorastream.auth.dto.response.UserProfileResponse;
 import com.aurorastream.auth.service.AuthService;
+import com.aurorastream.auth.service.UserService;
 import com.aurorastream.common.constants.SecurityConstants;
 import com.aurorastream.common.dto.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -29,6 +32,7 @@ import java.util.UUID;
 public class AuthController {
 
     private final AuthService authService;
+    private final UserService userService;
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -53,5 +57,12 @@ public class AuthController {
     public ApiResponse<Void> logout(@RequestHeader(value = SecurityConstants.HEADER_USER_ID, required = false) UUID userId) {
         authService.logout(userId);
         return ApiResponse.success(null, "Logged out successfully");
+    }
+
+    @GetMapping("/me")
+    public ApiResponse<UserProfileResponse> getCurrentUser(
+            @RequestHeader(SecurityConstants.HEADER_USER_ID) UUID userId) {
+        UserProfileResponse profile = userService.getCurrentUserProfile(userId);
+        return ApiResponse.success(profile, "Current user session retrieved successfully");
     }
 }

@@ -1,0 +1,48 @@
+import { apiClient } from './apiClient';
+import { type ApiResponse } from '@/types/api';
+import {
+  type EnrichedVideoResponse,
+  type RecommendedVideoResponse,
+  type Page,
+} from '@/types/video';
+
+/**
+ * Catalog and recommendation discovery service.
+ */
+export const catalogService = {
+  /**
+   * Fetches paginated public video catalog from video-catalog-service.
+   */
+  async getPublicCatalog(page = 0, size = 12): Promise<Page<EnrichedVideoResponse>> {
+    const response = await apiClient.get<ApiResponse<Page<EnrichedVideoResponse>>>(
+      '/api/v1/videos/public',
+      {
+        params: { page, size },
+      }
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Fetches personalized or cold-start recommendations from recommendation-service.
+   */
+  async getHomeFeed(limit = 12): Promise<RecommendedVideoResponse[]> {
+    const response = await apiClient.get<ApiResponse<RecommendedVideoResponse[]>>(
+      '/api/v1/feed/home',
+      {
+        params: { limit },
+      }
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Fetches enriched video details by ID.
+   */
+  async getVideoById(id: string): Promise<EnrichedVideoResponse> {
+    const response = await apiClient.get<ApiResponse<EnrichedVideoResponse>>(
+      `/api/v1/videos/${id}`
+    );
+    return response.data.data;
+  },
+};

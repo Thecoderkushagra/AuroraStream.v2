@@ -43,7 +43,10 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     private static final List<String> PUBLIC_WHITELIST = List.of(
-            "/api/v1/auth/**",
+            "/api/v1/auth/register",
+            "/api/v1/auth/login",
+            "/api/v1/auth/refresh",
+            "/api/v1/videos/public",
             "/actuator/**",
             "/favicon.ico"
     );
@@ -67,13 +70,13 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         String path = request.getURI().getPath();
         HttpMethod method = request.getMethod();
 
-        // 1. Check if route is strictly public whitelist
-        if (isWhitelisted(path)) {
+        // 1. Extract Token (Header or Cookie)
+        String token = extractToken(request);
+
+        // 2. Check if route is strictly public whitelist and token is missing
+        if (token == null && isWhitelisted(path)) {
             return chain.filter(injectTraceId(exchange));
         }
-
-        // 2. Extract Token (Header or Cookie)
-        String token = extractToken(request);
 
         // 3. Handle Optionally Authenticated GET routes
         if (token == null && isOptionalAuthGet(path, method)) {
@@ -134,6 +137,11 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             return authHeader.substring(7).trim();
         }
 
+        HttpCookie jwtAccessCookie = request.getCookies().getFirst("jwt_access");
+        if (jwtAccessCookie != null && !jwtAccessCookie.getValue().isBlank()) {
+            return jwtAccessCookie.getValue();
+        }
+
         HttpCookie authCookie = request.getCookies().getFirst("AUTH-TOKEN");
         if (authCookie != null && !authCookie.getValue().isBlank()) {
             return authCookie.getValue();
@@ -168,7 +176,11 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         Map<String, Object> errorPayload = Map.of(
                 "success", false,
                 "message", message,
-                "data", Map.of("errorCode", status.name(), "message", message),
+                "data", Map.of(
+                        "errorCode", "UNAUTHORIZED",
+                        "message", message,
+                        "timestamp", LocalDateTime.now().toString()
+                ),
                 "timestamp", LocalDateTime.now().toString()
         );
 

@@ -1,63 +1,323 @@
-import React from 'react';
-import { Settings, Shield, Key } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { authService } from '@/services/authService';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
+import { Settings, Shield, Key, User as UserIcon, Check, AlertCircle } from 'lucide-react';
+import axios from 'axios';
 
 export const SettingsPage: React.FC = () => {
+  const { user, updateProfile } = useAuth();
+
+  // Profile Form State
+  const [displayName, setDisplayName] = useState(user?.channel?.name || '');
+  const [avatarUrl, setAvatarUrl] = useState(user?.channel?.avatarUrl || '');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  // Password Form State
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.channel) {
+      setDisplayName(user.channel.name);
+      setAvatarUrl(user.channel.avatarUrl || '');
+    }
+  }, [user]);
+
+  const handleProfileSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileSuccess(null);
+    setProfileError(null);
+
+    if (!displayName.trim()) {
+      setProfileError('Display name cannot be empty');
+      return;
+    }
+
+    setIsSavingProfile(true);
+    try {
+      await updateProfile({
+        name: displayName.trim(),
+        avatarUrl: avatarUrl.trim() || undefined,
+      });
+      setProfileSuccess('Profile updated successfully!');
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.data?.message) {
+        setProfileError(err.response.data.message);
+      } else {
+        setProfileError('Failed to update profile.');
+      }
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordSuccess(null);
+    setPasswordError(null);
+
+    if (!currentPassword || !newPassword) {
+      setPasswordError('Please fill in both current and new password fields');
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters long');
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New passwords do not match');
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      await authService.changePassword({
+        currentPassword,
+        newPassword,
+      });
+      setPasswordSuccess('Password changed successfully!');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err) && err.response?.data?.message) {
+        setPasswordError(err.response.data.message);
+      } else {
+        setPasswordError('Failed to change password. Current password may be incorrect.');
+      }
+    } finally {
+      setIsChangingPassword(false);
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-6 max-w-4xl">
+    <div className="flex flex-col gap-8 max-w-4xl pb-16">
+      {/* Page Header */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-zinc-800 border border-zinc-700 flex items-center justify-center">
-            <Settings className="w-5 h-5 text-zinc-300" />
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-zinc-800 border border-zinc-700 flex items-center justify-center shadow-md">
+            <Settings className="w-6 h-6 text-zinc-300" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">Account & Platform Settings</h1>
-            <p className="text-xs text-[#71717a]">Manage user security credentials and gateway routing settings</p>
+            <h1 className="text-2xl font-extrabold text-white tracking-tight">Account & Security</h1>
+            <p className="text-xs text-[#71717a]">Manage your creator identity, personal information, and credentials</p>
           </div>
         </div>
-        <Badge variant="master_admin">master_admin</Badge>
+        {user?.role && (
+          <Badge variant={user.role === 'MASTER_ADMIN' ? 'master_admin' : user.role === 'ADMIN' ? 'admin' : 'active'}>
+            {user.role}
+          </Badge>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-6">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Shield className="w-4 h-4 text-blue-400" />
-              <CardTitle>User Profile & Security</CardTitle>
+      {/* Profile Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <UserIcon className="w-5 h-5 text-blue-400" />
+            <CardTitle>Creator & User Profile</CardTitle>
+          </div>
+          <CardDescription>
+            Update your public channel identity visible across video feeds and subscriptions
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {profileSuccess && (
+            <div className="mb-6 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-900/50 flex items-center gap-3 text-emerald-400 text-xs">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{profileSuccess}</span>
             </div>
-            <CardDescription>JWT Auth & Refresh Token rotation managed by auth-user-service.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+          )}
+
+          {profileError && (
+            <div className="mb-6 p-3.5 rounded-xl bg-red-950/40 border border-red-900/50 flex items-center gap-3 text-red-400 text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{profileError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleProfileSubmit} className="flex flex-col gap-5">
+            {/* Avatar Preview Row */}
+            <div className="flex items-center gap-5 p-4 rounded-2xl bg-[#0d0d10] border border-[#27272a]">
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-xl font-extrabold text-white border border-[#27272a] shrink-0 overflow-hidden shadow-inner">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName || 'Avatar'}
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      (e.target as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  (displayName || user?.email || 'AS').substring(0, 2).toUpperCase()
+                )}
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-sm font-bold text-white">
+                  {displayName || 'Anonymous Creator'}
+                </span>
+                <span className="text-xs text-[#71717a]">
+                  Channel Handle: <span className="text-sky-400 font-mono">@{user?.channel?.handle || 'creator'}</span>
+                </span>
+                <span className="text-[11px] text-[#52525b]">
+                  Account ID: <span className="font-mono text-[#71717a]">{user?.id || '—'}</span>
+                </span>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Input label="Full Name" defaultValue="Alex Developer" />
-              <Input label="Email Address" defaultValue="alex@aurora.stream" disabled />
-            </div>
-            <div className="flex justify-end pt-2">
-              <Button variant="brand" size="sm">Save Profile</Button>
-            </div>
-          </CardContent>
-        </Card>
+              <Input
+                label="Display Name"
+                placeholder="Alex Developer"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                disabled={isSavingProfile}
+                required
+              />
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <Key className="w-4 h-4 text-purple-400" />
-              <CardTitle>API Gateway Status</CardTitle>
+              <Input
+                label="Email Address"
+                value={user?.email || ''}
+                disabled
+                helperText="Email is bound to your account and cannot be changed directly"
+              />
             </div>
-            <CardDescription>Targeting port 8080 with Redis rate limiting and trusted identity propagation.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Badge variant="active">Gateway Connected</Badge>
-              <span className="text-xs text-[#71717a]">http://localhost:8080</span>
+
+            <Input
+              label="Avatar Image URL"
+              placeholder="https://example.com/avatar.jpg"
+              value={avatarUrl}
+              onChange={(e) => setAvatarUrl(e.target.value)}
+              disabled={isSavingProfile}
+              helperText="Provide a direct image URL for your profile picture"
+            />
+
+            <div className="flex justify-end pt-2">
+              <Button
+                type="submit"
+                variant="brand"
+                isLoading={isSavingProfile}
+                className="font-bold"
+              >
+                Save Changes
+              </Button>
             </div>
-            <Button variant="ghost" size="sm">Test Gateway Ping</Button>
-          </CardContent>
-        </Card>
-      </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Password & Security Section */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Key className="w-5 h-5 text-purple-400" />
+            <CardTitle>Password & Credentials</CardTitle>
+          </div>
+          <CardDescription>
+            Change your account password securely. You will remain logged in on this browser.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          {passwordSuccess && (
+            <div className="mb-6 p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-900/50 flex items-center gap-3 text-emerald-400 text-xs">
+              <Check className="w-4 h-4 shrink-0" />
+              <span>{passwordSuccess}</span>
+            </div>
+          )}
+
+          {passwordError && (
+            <div className="mb-6 p-3.5 rounded-xl bg-red-950/40 border border-red-900/50 flex items-center gap-3 text-red-400 text-xs">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{passwordError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 max-w-lg">
+            <Input
+              label="Current Password"
+              type="password"
+              placeholder="••••••••••••"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              disabled={isChangingPassword}
+              required
+            />
+
+            <Input
+              label="New Password"
+              type="password"
+              placeholder="Min. 8 characters"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              disabled={isChangingPassword}
+              required
+            />
+
+            <Input
+              label="Confirm New Password"
+              type="password"
+              placeholder="••••••••••••"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              disabled={isChangingPassword}
+              required
+            />
+
+            <div className="flex justify-start pt-2">
+              <Button
+                type="submit"
+                variant="brand"
+                isLoading={isChangingPassword}
+                className="font-bold"
+              >
+                Update Password
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Gateway & Session Topology */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Shield className="w-5 h-5 text-emerald-400" />
+            <CardTitle>Session Security Information</CardTitle>
+          </div>
+          <CardDescription>
+            Active cryptographic tokens and gateway identity headers
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3 text-xs">
+          <div className="flex items-center justify-between py-2 border-b border-[#27272a]">
+            <span className="text-[#71717a]">Auth Storage Strategy</span>
+            <span className="font-semibold text-white">HttpOnly Secure Cookies</span>
+          </div>
+          <div className="flex items-center justify-between py-2 border-b border-[#27272a]">
+            <span className="text-[#71717a]">Gateway Header Injection</span>
+            <span className="font-mono text-emerald-400">X-User-Id, X-User-Roles, X-Trace-Id</span>
+          </div>
+          <div className="flex items-center justify-between py-2">
+            <span className="text-[#71717a]">Account Status</span>
+            <Badge variant="active">{user?.status || 'ACTIVE'}</Badge>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };

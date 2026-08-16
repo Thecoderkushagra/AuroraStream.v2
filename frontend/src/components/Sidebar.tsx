@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   Home,
   Compass,
@@ -9,32 +9,39 @@ import {
   Video,
   Settings,
   Sparkles,
+  LogIn,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
+import { useAuth } from '@/hooks/useAuth';
+import { Button } from '@/components/ui/Button';
 
 interface NavItem {
   label: string;
   path: string;
   icon: React.ComponentType<{ className?: string }>;
+  requiresAuth?: boolean;
 }
 
 const mainNavItems: NavItem[] = [
   { label: 'Home', path: '/', icon: Home },
   { label: 'Explore', path: '/explore', icon: Compass },
-  { label: 'Subscriptions', path: '/subscriptions', icon: Tv },
+  { label: 'Subscriptions', path: '/subscriptions', icon: Tv, requiresAuth: true },
 ];
 
 const libraryNavItems: NavItem[] = [
-  { label: 'Watch History', path: '/library/history', icon: History },
-  { label: 'My List', path: '/mylist', icon: Bookmark },
+  { label: 'Watch History', path: '/library/history', icon: History, requiresAuth: true },
+  { label: 'My List', path: '/mylist', icon: Bookmark, requiresAuth: true },
 ];
 
 const studioNavItems: NavItem[] = [
-  { label: 'Creator Studio', path: '/studio', icon: Video },
-  { label: 'Settings', path: '/settings', icon: Settings },
+  { label: 'Creator Studio', path: '/studio', icon: Video, requiresAuth: true },
+  { label: 'Settings', path: '/settings', icon: Settings, requiresAuth: true },
 ];
 
 export const Sidebar: React.FC = () => {
+  const { user, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+
   const renderNavLinks = (items: NavItem[]) => {
     return items.map((item) => {
       const Icon = item.icon;
@@ -62,6 +69,10 @@ export const Sidebar: React.FC = () => {
       );
     });
   };
+
+  const displayName = user?.channel?.name || user?.email?.split('@')[0] || 'User';
+  const handle = user?.channel?.handle ? `@${user.channel.handle}` : user?.email || '';
+  const avatarUrl = user?.channel?.avatarUrl;
 
   return (
     <aside className="w-64 h-screen bg-[#09090b] border-r border-[#27272a] flex flex-col justify-between shrink-0 select-none">
@@ -107,17 +118,48 @@ export const Sidebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom User Profile Section */}
+      {/* Bottom User Profile / Auth Action Section */}
       <div className="p-4 border-t border-[#27272a] bg-[#0d0d10]/60">
-        <div className="flex items-center gap-3 p-2 rounded-xl hover:bg-[#18181b] transition-colors cursor-pointer">
-          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-xs text-white border border-[#27272a]">
-            AS
+        {isAuthenticated ? (
+          <div
+            onClick={() => navigate('/settings')}
+            className="flex items-center gap-3 p-2 rounded-xl hover:bg-[#18181b] transition-colors cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center font-bold text-xs text-white border border-[#27272a] shrink-0 overflow-hidden">
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLElement).style.display = 'none';
+                  }}
+                />
+              ) : (
+                displayName.substring(0, 2).toUpperCase()
+              )}
+            </div>
+            <div className="flex flex-col overflow-hidden">
+              <span className="text-xs font-bold text-white truncate">{displayName}</span>
+              <span className="text-[11px] text-[#71717a] truncate">{handle}</span>
+            </div>
           </div>
-          <div className="flex flex-col overflow-hidden">
-            <span className="text-xs font-bold text-white truncate">Alex Developer</span>
-            <span className="text-[11px] text-[#71717a] truncate">alex@aurora.stream</span>
+        ) : (
+          <div className="flex flex-col gap-2 p-1">
+            <span className="text-[11px] text-[#71717a] leading-tight">
+              Sign in to subscribe, save videos, and upload streams.
+            </span>
+            <Button
+              variant="brand"
+              size="sm"
+              onClick={() => navigate('/login')}
+              className="gap-2 w-full font-bold text-xs py-2"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </Button>
           </div>
-        </div>
+        )}
       </div>
     </aside>
   );

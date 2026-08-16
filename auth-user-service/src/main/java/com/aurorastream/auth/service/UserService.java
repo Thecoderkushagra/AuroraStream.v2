@@ -1,5 +1,7 @@
 package com.aurorastream.auth.service;
 
+import com.aurorastream.auth.dto.request.ChangePasswordRequest;
+import com.aurorastream.auth.dto.request.UpdateProfileRequest;
 import com.aurorastream.auth.dto.response.ChannelSummaryResponse;
 import com.aurorastream.auth.dto.response.UserProfileResponse;
 import com.aurorastream.auth.entity.Channel;
@@ -7,8 +9,10 @@ import com.aurorastream.auth.entity.User;
 import com.aurorastream.auth.repository.ChannelRepository;
 import com.aurorastream.auth.repository.UserRepository;
 import com.aurorastream.common.exception.ResourceNotFoundException;
+import com.aurorastream.common.exception.UnauthorizedException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +28,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final ChannelRepository channelRepository;
+    private final PasswordEncoder passwordEncoder;
 
     /**
      * Retrieves the profile and associated channel details for a specified user ID.
@@ -52,5 +57,44 @@ public class UserService {
                 channelSummary,
                 user.getCreatedAt()
         );
+    }
+
+    /**
+     * Updates profile name and channel avatar for the specified user ID.
+     */
+    @Transactional
+    public UserProfileResponse updateProfile(UUID userId, UpdateProfileRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+        Channel channel = channelRepository.findByUserId(user.getId()).orElse(null);
+        if (channel != null) {
+            if (request.name() != null && !request.name().isBlank()) {
+                channel.setName(request.name().trim());
+            }
+            if (request.avatarUrl() != null) {
+                channel.setAvatarUrl(request.avatarUrl().trim());
+            }
+            channelRepository.save(channel);
+        }
+
+        return getCurrentUserProfile(userId);
+    }
+
+    /**
+     * Changes user password after validating existing password hash.
+     */
+    @Transactional
+    public void changePassword(UUID userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+
+        if (!passwordEncoder.matches(request.currentPassword(), user.getPasswordHash())) {
+            throw new UnauthorizedException("Current password does not match");
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        userRepository.save(user);
+        log.info("Password successfully changed for user {}", userId);
     }
 }
