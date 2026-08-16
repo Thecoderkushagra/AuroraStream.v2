@@ -18,11 +18,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.aurorastream.catalog.dto.response.VideoSummaryResponse;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Public video discovery and catalog query service with high-performance OpenFeign batch channel enrichment.
@@ -91,6 +93,30 @@ public class VideoCatalogService {
                 .orElseThrow(() -> new ResourceNotFoundException("Video", "id", videoId));
 
         return StudioVideoService.mapToResponse(video);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, VideoSummaryResponse> getVideosBatch(List<UUID> videoIds) {
+        if (videoIds == null || videoIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        List<Video> videos = videoRepository.findAllById(videoIds);
+        return videos.stream()
+                .collect(Collectors.toMap(
+                        Video::getId,
+                        video -> new VideoSummaryResponse(
+                                video.getId(),
+                                video.getChannelId(),
+                                video.getTitle(),
+                                video.getCategory(),
+                                video.getDurationSeconds(),
+                                video.getThumbnailUrl(),
+                                video.getHlsMasterUrl(),
+                                video.getStatus()
+                        ),
+                        (existing, replacement) -> existing
+                ));
     }
 
     @Transactional(readOnly = true)
