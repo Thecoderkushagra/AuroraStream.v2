@@ -47,14 +47,17 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             "/api/v1/auth/login",
             "/api/v1/auth/refresh",
             "/api/v1/videos/public",
+            "/api/v1/videos/*/view",
             "/actuator/**",
             "/favicon.ico"
     );
 
     private static final List<String> OPTIONAL_AUTH_GET_PATHS = List.of(
-            "/api/v1/channels/{id}",
+            "/api/v1/channels/*",
             "/api/v1/channels/handle/*",
-            "/api/v1/videos/{id}",
+            "/api/v1/videos/*",
+            "/api/v1/videos/channel/*",
+            "/api/v1/engagement/like/*",
             "/api/v1/search/**",
             "/api/v1/feed/**"
     );

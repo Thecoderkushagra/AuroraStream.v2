@@ -2,13 +2,13 @@
   "info": {
     "_postman_id": "c28f03dc-50f1-4ab3-906c-cadd64954d87",
     "name": "AuroraStream v2 - API Gateway (Port 8080)",
-    "description": "Complete API collection for AuroraStream.v2 enterprise video streaming platform routed through the Spring Cloud API Gateway on port 8080.\n\n### Gateway & Operational Invariants:\n- **Gateway Entry**: All traffic routes through `http://localhost:8080`.\n- **Authentication**: JWT Bearer token authentication verified at the Gateway perimeter.\n- **Token Rotation**: Refresh endpoint implements single-use refresh token rotation.\n- **Context Propagation**: Validated tokens are converted into `X-User-Id`, `X-User-Email`, `X-User-Roles`, and `X-Trace-Id` headers downstream.\n- **Rate Limiting**: Distributed Redis Token Bucket rate limiter (10-20 req/s, 20-40 burst).\n- **Automated Collection Variables**: Login, Register, Refresh, and Upload endpoints automatically extract dynamic variables (`accessToken`, `refreshToken`, `sampleChannelId`, `sampleVideoId`).",
+    "description": "Complete, comprehensive API collection for AuroraStream.v2 enterprise video streaming platform routed through the Spring Cloud API Gateway on port 8080.\n\n### Gateway & Operational Invariants:\n- **Gateway Entry**: All external traffic routes through `http://localhost:8080`.\n- **Authentication**: JWT Bearer token authentication verified at the Gateway perimeter.\n- **Token Rotation**: Refresh endpoint implements single-use refresh token rotation.\n- **Context Propagation**: Validated tokens are converted into `X-User-Id`, `X-User-Email`, `X-User-Roles`, and `X-Trace-Id` headers downstream.\n- **Rate Limiting**: Distributed Redis Token Bucket rate limiter (10-20 req/s, 20-40 burst).\n- **Automated Collection Variables**: Login, Register, Refresh, and Presigned Upload endpoints automatically extract dynamic variables (`accessToken`, `refreshToken`, `sampleUserId`, `sampleChannelId`, `sampleVideoId`).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "01. Authentication & Users",
-      "description": "Public registration, authentication, token rotation, and authenticated user identity endpoints (routed to `auth-user-service`).",
+      "name": "01. Authentication & User Accounts",
+      "description": "Public registration, authentication, token rotation, profile updates, and password management (routed to `auth-user-service`).",
       "item": [
         {
           "name": "Register User",
@@ -19,14 +19,21 @@
                 "exec": [
                   "if (pm.response.code === 201 || pm.response.code === 200) {",
                   "    var res = pm.response.json();",
-                  "    if (res.data && res.data.accessToken) {",
-                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "    }",
-                  "    if (res.data && res.data.refreshToken) {",
-                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
-                  "    }",
-                  "    if (res.data && res.data.user && res.data.user.channel && res.data.user.channel.id) {",
-                  "        pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "    if (res.data) {",
+                  "        if (res.data.accessToken) {",
+                  "            pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "        }",
+                  "        if (res.data.refreshToken) {",
+                  "            pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "        }",
+                  "        if (res.data.user) {",
+                  "            if (res.data.user.id) {",
+                  "                pm.collectionVariables.set('sampleUserId', res.data.user.id);",
+                  "            }",
+                  "            if (res.data.user.channel && res.data.user.channel.id) {",
+                  "                pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "            }",
+                  "        }",
                   "    }",
                   "}"
                 ],
@@ -77,14 +84,21 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "    var res = pm.response.json();",
-                  "    if (res.data && res.data.accessToken) {",
-                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "    }",
-                  "    if (res.data && res.data.refreshToken) {",
-                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
-                  "    }",
-                  "    if (res.data && res.data.user && res.data.user.channel && res.data.user.channel.id) {",
-                  "        pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "    if (res.data) {",
+                  "        if (res.data.accessToken) {",
+                  "            pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "        }",
+                  "        if (res.data.refreshToken) {",
+                  "            pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "        }",
+                  "        if (res.data.user) {",
+                  "            if (res.data.user.id) {",
+                  "                pm.collectionVariables.set('sampleUserId', res.data.user.id);",
+                  "            }",
+                  "            if (res.data.user.channel && res.data.user.channel.id) {",
+                  "                pm.collectionVariables.set('sampleChannelId', res.data.user.channel.id);",
+                  "            }",
+                  "        }",
                   "    }",
                   "}"
                 ],
@@ -127,6 +141,142 @@
           "response": []
         },
         {
+          "name": "Get Current User Session (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Validates the active session and returns identity, role, and channel profile for the caller via the Auth service."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User Profile (/users/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "me"
+              ]
+            },
+            "description": "Fetches full profile, role, status, and default channel information for the currently authenticated user."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aurora Creator Pro\",\n  \"avatarUrl\": \"https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=256\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "profile"
+              ]
+            },
+            "description": "Updates the display name and avatar URL for the authenticated user."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"SecurePassword123!\",\n  \"newPassword\": \"NewSuperSecurePass456!\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "password"
+              ]
+            },
+            "description": "Validates the user's existing BCrypt password hash and updates it to a new secure password."
+          },
+          "response": []
+        },
+        {
           "name": "Refresh Access Token",
           "event": [
             {
@@ -135,11 +285,13 @@
                 "exec": [
                   "if (pm.response.code === 200) {",
                   "    var res = pm.response.json();",
-                  "    if (res.data && res.data.accessToken) {",
-                  "        pm.collectionVariables.set('accessToken', res.data.accessToken);",
-                  "    }",
-                  "    if (res.data && res.data.refreshToken) {",
-                  "        pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "    if (res.data) {",
+                  "        if (res.data.accessToken) {",
+                  "            pm.collectionVariables.set('accessToken', res.data.accessToken);",
+                  "        }",
+                  "        if (res.data.refreshToken) {",
+                  "            pm.collectionVariables.set('refreshToken', res.data.refreshToken);",
+                  "        }",
                   "    }",
                   "}"
                 ],
@@ -205,33 +357,6 @@
               ]
             },
             "description": "Revokes all active refresh tokens associated with the authenticated user ID."
-          },
-          "response": []
-        },
-        {
-          "name": "Get Current User Profile (/me)",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}",
-                "type": "text"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/users/me",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "users",
-                "me"
-              ]
-            },
-            "description": "Fetches full profile, role, status, and default channel information for the currently authenticated user."
           },
           "response": []
         }
@@ -391,8 +516,8 @@
       ]
     },
     {
-      "name": "03. Video Catalog & Creator Studio",
-      "description": "Direct S3 presigned URL ingestion, video metadata CRUD, and status tracking (routed to `video-catalog-service`).",
+      "name": "03. Creator Studio & Video Ingestion",
+      "description": "Direct S3 presigned URL ingestion, creator video management, metadata editing, and video deletion (routed to `video-catalog-service`).",
       "item": [
         {
           "name": "Request Presigned Upload URL",
@@ -428,7 +553,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K\",\n  \"fileName\": \"raw_gameplay_4k.mp4\",\n  \"contentType\": \"video/mp4\",\n  \"fileSizeBytes\": 104857600\n}",
+              "raw": "{\n  \"filename\": \"raw_gameplay_4k.mp4\",\n  \"contentType\": \"video/mp4\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -448,12 +573,12 @@
                 "presigned-upload"
               ]
             },
-            "description": "Generates an Amazon S3 / MinIO Presigned PUT URL, allowing client-direct multi-GB binary uploads bypassing Gateway and JVM services."
+            "description": "Generates a MinIO / AWS S3 Presigned PUT URL, allowing client-direct multi-GB binary uploads that bypass the Gateway and JVM microservices."
           },
           "response": []
         },
         {
-          "name": "Save Video Metadata",
+          "name": "Finalize Upload & Save Video Metadata",
           "request": {
             "method": "POST",
             "header": [
@@ -470,7 +595,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K\",\n  \"description\": \"High-framerate gameplay recorded in Ultra Settings with Ray Tracing.\",\n  \"category\": \"Gaming\",\n  \"tags\": [\n    \"cyberpunk\",\n    \"gaming\",\n    \"nightcity\",\n    \"4k\"\n  ],\n  \"visibility\": \"PUBLIC\"\n}",
+              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K\",\n  \"description\": \"High-framerate gameplay recorded in Ultra Settings with Ray Tracing.\",\n  \"category\": \"Gaming\",\n  \"tags\": [\n    \"cyberpunk\",\n    \"gaming\",\n    \"nightcity\",\n    \"4k\"\n  ],\n  \"visibility\": \"PUBLIC\",\n  \"thumbnailUrl\": \"https://images.unsplash.com/photo-1542751371-adc38448a05e?w=640\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -498,14 +623,64 @@
                 }
               ]
             },
-            "description": "Saves or updates video metadata, tags, visibility, and category information in `video_catalog_db`."
+            "description": "Finalizes video upload, transitions status to PROCESSING, saves metadata in database, and emits VIDEO_UPLOADED event to Kafka via Transactional Outbox."
           },
           "response": []
         },
         {
-          "name": "Complete Video Upload Notification",
+          "name": "Update Video Metadata",
           "request": {
-            "method": "POST",
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Cyberpunk 2077 Night City Walkthrough 4K (Updated)\",\n  \"description\": \"Updated walkthrough description with chapter timestamps and mod lists.\",\n  \"category\": \"Gaming\",\n  \"tags\": [\n    \"cyberpunk\",\n    \"gaming\",\n    \"4k\",\n    \"walkthrough\"\n  ],\n  \"visibility\": \"PUBLIC\",\n  \"thumbnailUrl\": \"https://images.unsplash.com/photo-1542751371-adc38448a05e?w=640\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/studio/videos/:id/metadata",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "studio",
+                "videos",
+                ":id",
+                "metadata"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Target Video UUID to update"
+                }
+              ]
+            },
+            "description": "Updates title, description, category, tags, visibility, or thumbnail for an existing video owned by the authenticated creator."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Creator Studio Videos",
+          "request": {
+            "method": "GET",
             "header": [
               {
                 "key": "Authorization",
@@ -514,7 +689,81 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/videos/:id/complete-upload",
+              "raw": "{{baseUrl}}/api/v1/studio/videos?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "studio",
+                "videos"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Retrieves paginated list of all videos (DRAFT, PROCESSING, READY, FAILED) owned by the calling creator."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Studio Video",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/studio/videos/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "studio",
+                "videos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Video UUID to delete"
+                }
+              ]
+            },
+            "description": "Deletes video metadata and purges associated object storage media assets."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. Public Video Catalog",
+      "description": "Public video metadata, enriched channel information, and channel video feeds (routed to `video-catalog-service`).",
+      "item": [
+        {
+          "name": "Get Public Catalog Feed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/public?page=0&size=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -522,18 +771,22 @@
                 "api",
                 "v1",
                 "videos",
-                ":id",
-                "complete-upload"
+                "public"
               ],
-              "variable": [
+              "query": [
                 {
-                  "key": "id",
-                  "value": "{{sampleVideoId}}",
-                  "description": "Video UUID that completed binary upload to MinIO/S3"
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
                 }
               ]
             },
-            "description": "Signals upload completion. Triggers database status update to `PROCESSING` and creates a `VIDEO_UPLOADED` event in the transactional outbox."
+            "description": "Fetches paginated list of public, ready videos enriched with creator channel metadata via batch OpenFeign lookup."
           },
           "response": []
         },
@@ -541,14 +794,7 @@
           "name": "Get Video by ID",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{accessToken}}",
-                "type": "text",
-                "description": "Optional JWT. If provided, resolves user-specific interaction status."
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/api/v1/videos/:id",
               "host": [
@@ -571,12 +817,53 @@
             "description": "Retrieves video public playback manifest URL (`master.m3u8`), title, tags, view count, and channel metadata."
           },
           "response": []
+        },
+        {
+          "name": "Get Videos by Channel ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/videos/channel/:channelId?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "videos",
+                "channel",
+                ":channelId"
+              ],
+              "variable": [
+                {
+                  "key": "channelId",
+                  "value": "{{sampleChannelId}}",
+                  "description": "Channel UUID"
+                }
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Fetches paginated list of published videos belonging to a specific channel."
+          },
+          "response": []
         }
       ]
     },
     {
-      "name": "04. Engagement & Playback",
-      "description": "High-throughput 5-second playback heartbeats, resume timestamps, and MyList bookmarks (routed to `engagement-service`).",
+      "name": "05. Engagement & Playback",
+      "description": "High-throughput 5-second playback heartbeats, resume timestamps, watch history, and MyList bookmarks (routed to `engagement-service`).",
       "item": [
         {
           "name": "Send Playback Progress Heartbeat",
@@ -616,6 +903,41 @@
               ]
             },
             "description": "Emitted every 5 seconds by the custom HLS player. Writes resume point atomically to Redis and emits a Kafka playback heartbeat."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Video Resume Point",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/engagement/resume/:videoId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "engagement",
+                "resume",
+                ":videoId"
+              ],
+              "variable": [
+                {
+                  "key": "videoId",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Target video UUID"
+                }
+              ]
+            },
+            "description": "Fetches last saved playback position in seconds and completion status for continuous playback resume."
           },
           "response": []
         },
@@ -735,7 +1057,7 @@
       ]
     },
     {
-      "name": "05. Search & Discovery",
+      "name": "06. Search & Autocomplete",
       "description": "Sub-50ms full-text fuzzy querying and Edge N-gram autocomplete powered by Elasticsearch 8.x (routed to `search-service`).",
       "item": [
         {
@@ -786,7 +1108,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/search/suggest?q=cyb",
+              "raw": "{{baseUrl}}/api/v1/search/suggest?q=cyb&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -801,6 +1123,11 @@
                   "key": "q",
                   "value": "cyb",
                   "description": "Prefix query for instant autocomplete"
+                },
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Maximum suggestion count"
                 }
               ]
             },
@@ -811,7 +1138,7 @@
       ]
     },
     {
-      "name": "06. Recommendations & Feed",
+      "name": "07. Recommendations & Feed",
       "description": "2-Stage personalized recommendation engine with Redis affinity scoring and cold-start fallback (routed to `recommendation-service`).",
       "item": [
         {
@@ -827,7 +1154,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/feed/home?page=0&size=20",
+              "raw": "{{baseUrl}}/api/v1/feed/home?limit=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -839,18 +1166,13 @@
               ],
               "query": [
                 {
-                  "key": "page",
-                  "value": "0",
-                  "description": "Page index"
-                },
-                {
-                  "key": "size",
+                  "key": "limit",
                   "value": "20",
-                  "description": "Results count"
+                  "description": "Number of recommended videos"
                 }
               ]
             },
-            "description": "Delivers 20 candidate-retrieved, personalized ranked video cards computed from tag affinity overlap, view popularity, and recency decay."
+            "description": "Delivers personalized ranked video cards computed from tag affinity overlap, view popularity, and recency decay."
           },
           "response": []
         },
@@ -867,7 +1189,7 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/feed/related/:videoId",
+              "raw": "{{baseUrl}}/api/v1/feed/related/:videoId?limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -884,17 +1206,321 @@
                   "value": "{{sampleVideoId}}",
                   "description": "Target video UUID to retrieve related recommendations for"
                 }
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10",
+                  "description": "Maximum number of related video items"
+                }
               ]
             },
-            "description": "Returns 10 content-based related videos matching category, tags, and creator profile of the currently playing video."
+            "description": "Returns content-based related videos matching category, tags, and creator profile of the currently playing video."
           },
           "response": []
         }
       ]
     },
     {
-      "name": "07. Gateway Health & Actuator",
-      "description": "Gateway health monitoring, telemetry metrics, and runtime route discovery endpoints (on port 8080).",
+      "name": "08. Admin Control Panel (RBAC & Content Moderation)",
+      "description": "Administrative endpoints for platform user management, role escalation, account suspension, and video content moderation/takedown (requires ADMIN or MASTER_ADMIN role).",
+      "item": [
+        {
+          "name": "Admin - List All Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Fetches paginated list of all platform registered user accounts with their assigned roles and status flags."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Update User Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"CREATOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/:id/role",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id",
+                "role"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleUserId}}",
+                  "description": "Target User UUID to modify role"
+                }
+              ]
+            },
+            "description": "Modifies user role (USER, CREATOR, ADMIN, MASTER_ADMIN). Admin privilege assignment is restricted to MASTER_ADMIN."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Update User Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/:id/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users",
+                ":id",
+                "status"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleUserId}}",
+                  "description": "Target User UUID to modify status"
+                }
+              ]
+            },
+            "description": "Modifies account status (ACTIVE, SUSPENDED, BANNED)."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - List All Videos for Moderation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/videos?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "videos"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Page index (0-based)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "description": "Page size limit"
+                }
+              ]
+            },
+            "description": "Fetches paginated list of all platform videos regardless of visibility or channel for administrative content moderation."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Emergency Video Takedown",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/videos/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "videos",
+                ":id"
+              ],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "{{sampleVideoId}}",
+                  "description": "Target Video UUID to take down"
+                }
+              ]
+            },
+            "description": "Performs emergency moderation takedown of a video asset across the platform."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09. Internal Inter-Service Endpoints",
+      "description": "High-performance batch resolution endpoints used for OpenFeign synchronous RPC calls between microservices to prevent N+1 query waterfalls.",
+      "item": [
+        {
+          "name": "Batch Fetch Channels",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"{{sampleChannelId}}\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/v1/channels/batch",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "channels",
+                "batch"
+              ]
+            },
+            "description": "Batch resolves Map<UUID, ChannelSummaryResponse> for video catalog, search, and recommendation services."
+          },
+          "response": []
+        },
+        {
+          "name": "Batch Fetch Videos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"{{sampleVideoId}}\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/v1/videos/batch",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "videos",
+                "batch"
+              ]
+            },
+            "description": "Batch resolves Map<UUID, VideoSummaryResponse> for engagement (watch history & my-list) and recommendation services."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10. Gateway Health & Observability Telemetry",
+      "description": "Gateway health monitoring, Prometheus metrics scrape, and runtime route discovery endpoints (on port 8080).",
       "item": [
         {
           "name": "Gateway Health Check",
@@ -954,6 +1580,25 @@
           "response": []
         },
         {
+          "name": "Gateway Prometheus Scrape",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/prometheus",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": "Exposes Prometheus text exposition format metrics scraped by the LGTM stack."
+          },
+          "response": []
+        },
+        {
           "name": "Gateway Dynamic Route Definitions",
           "request": {
             "method": "GET",
@@ -996,6 +1641,12 @@
       "description": "Opaque refresh token (automatically populated on register/login/refresh)"
     },
     {
+      "key": "sampleUserId",
+      "value": "11111111-1111-1111-1111-111111111111",
+      "type": "string",
+      "description": "Default sample user UUID for admin and user management tests"
+    },
+    {
       "key": "sampleChannelId",
       "value": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "type": "string",
@@ -1005,7 +1656,7 @@
       "key": "sampleVideoId",
       "value": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
       "type": "string",
-      "description": "Default sample video UUID for catalog, engagement & feed tests"
+      "description": "Default sample video UUID for catalog, engagement, studio & feed tests"
     },
     {
       "key": "sampleHandle",

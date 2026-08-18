@@ -15,6 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -34,15 +35,16 @@ public class ChannelService {
     private final ChannelSubscriptionRepository channelSubscriptionRepository;
 
     /**
-     * Retrieves channel profile by channel ID with caller subscription status.
+     * Retrieves channel profile by channel ID (or userId fallback) with caller subscription status.
      */
     @Transactional(readOnly = true)
     public ChannelResponse getChannelById(UUID channelId, UUID currentUserId) {
         Channel channel = channelRepository.findById(channelId)
+                .or(() -> channelRepository.findByUserId(channelId))
                 .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));
 
         boolean isSubscribed = currentUserId != null &&
-                channelSubscriptionRepository.existsBySubscriberIdAndChannelId(currentUserId, channelId);
+                channelSubscriptionRepository.existsBySubscriberIdAndChannelId(currentUserId, channel.getId());
 
         return mapToChannelResponse(channel, isSubscribed);
     }
@@ -90,11 +92,12 @@ public class ChannelService {
     }
 
     /**
-     * Toggles subscription state for the caller against a target channel.
+     * Toggles subscription state for the caller against a target channel (by channel ID or creator user ID).
      */
     @Transactional
     public SubscribeResponse toggleSubscription(UUID subscriberId, UUID channelId) {
         Channel channel = channelRepository.findById(channelId)
+                .or(() -> channelRepository.findByUserId(channelId))
                 .orElseThrow(() -> new ResourceNotFoundException("Channel", "id", channelId));
 
         if (subscriberId.equals(channel.getUserId())) {
@@ -102,29 +105,87 @@ public class ChannelService {
         }
 
         Optional<ChannelSubscription> existingSub =
-                channelSubscriptionRepository.findBySubscriberIdAndChannelId(subscriberId, channelId);
+                channelSubscriptionRepository.findBySubscriberIdAndChannelId(subscriberId, channel.getId());
 
         if (existingSub.isPresent()) {
             channelSubscriptionRepository.delete(existingSub.get());
             channel.setSubscriberCount(Math.max(0L, channel.getSubscriberCount() - 1L));
             channelRepository.save(channel);
-            log.info("User id={} unsubscribed from channel id={}", subscriberId, channelId);
-            return new SubscribeResponse(channelId, false, channel.getSubscriberCount());
+            log.info("User id={} unsubscribed from channel id={}", subscriberId, channel.getId());
+            return new SubscribeResponse(channel.getId(), false, channel.getSubscriberCount());
         } else {
             ChannelSubscription subscription = ChannelSubscription.builder()
                     .subscriberId(subscriberId)
-                    .channelId(channelId)
+                    .channelId(channel.getId())
                     .build();
             channelSubscriptionRepository.save(subscription);
             channel.setSubscriberCount(channel.getSubscriberCount() + 1L);
             channelRepository.save(channel);
-            log.info("User id={} subscribed to channel id={}", subscriberId, channelId);
-            return new SubscribeResponse(channelId, true, channel.getSubscriberCount());
+            log.info("User id={} subscribed to channel id={}", subscriberId, channel.getId());
+            return new SubscribeResponse(channel.getId(), true, channel.getSubscriberCount());
         }
     }
 
     /**
-     * Batch fetch channel summary metadata for internal OpenFeign clients (prevents N+1 query cascades).
+     * Retrieves all channels the specified subscriber is currently subscribed to.
+     */
+    @Transactional(readOnly = true)
+    public List<ChannelResponse> getSubscribedChannels(UUID subscriberId) {
+        if (subscriberId == null) {
+            return List.of();
+        }
+        List<ChannelSubscription> subscriptions = channelSubscriptionRepository.findBySubscriberIdOrderByCreatedAtDesc(subscriberId);
+        if (subscriptions.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> channelIds = subscriptions.stream().map(ChannelSubscription::getChannelId).toList();
+        List<Channel> channels = channelRepository.findAllById(channelIds);
+        Map<UUID, Channel> channelMap = channels.stream().collect(Collectors.toMap(Channel::getId, c -> c, (a, b) -> a));
+
+        return channelIds.stream()
+                .map(channelMap::get)
+                .filter(java.util.Objects::nonNull)
+                .map(c -> mapToChannelResponse(c, true))
+                .toList();
+    }
+
+    /**
+     * Retrieves top recommended creator channels with caller subscription status.
+     */
+    @Transactional(readOnly = true)
+    public List<ChannelResponse> getRecommendedChannels(UUID currentUserId) {
+        List<Channel> channels = channelRepository.findTop20ByOrderBySubscriberCountDesc();
+        return channels.stream()
+                .map(c -> {
+                    boolean isSub = currentUserId != null &&
+                            channelSubscriptionRepository.existsBySubscriberIdAndChannelId(currentUserId, c.getId());
+                    return mapToChannelResponse(c, isSub);
+                })
+                .toList();
+    }
+
+    /**
+     * Searches creator channels by name or handle.
+     */
+    @Transactional(readOnly = true)
+    public List<ChannelResponse> searchChannels(String query, UUID currentUserId) {
+        if (query == null || query.isBlank()) {
+            return getRecommendedChannels(currentUserId);
+        }
+        String q = query.trim();
+        List<Channel> channels = channelRepository.findByNameContainingIgnoreCaseOrHandleContainingIgnoreCase(q, q);
+        return channels.stream()
+                .map(c -> {
+                    boolean isSub = currentUserId != null &&
+                            channelSubscriptionRepository.existsBySubscriberIdAndChannelId(currentUserId, c.getId());
+                    return mapToChannelResponse(c, isSub);
+                })
+                .toList();
+    }
+
+    /**
+     * Batch fetch channel summary metadata for internal OpenFeign clients (supports channelId or userId lookup).
      */
     @Transactional(readOnly = true)
     public Map<UUID, ChannelSummaryResponse> getChannelsBatch(List<UUID> channelIds) {
@@ -132,19 +193,23 @@ public class ChannelService {
             return Map.of();
         }
 
-        List<Channel> channels = channelRepository.findAllByIdIn(channelIds);
-        return channels.stream()
-                .collect(Collectors.toMap(
-                        Channel::getId,
-                        ch -> new ChannelSummaryResponse(
-                                ch.getId(),
-                                ch.getUserId(),
-                                ch.getHandle(),
-                                ch.getName(),
-                                ch.getAvatarUrl(),
-                                ch.getSubscriberCount()
-                        )
-                ));
+        List<Channel> channels = channelRepository.findAllByIdInOrUserIdIn(channelIds, channelIds);
+        Map<UUID, ChannelSummaryResponse> result = new HashMap<>();
+        for (Channel ch : channels) {
+            ChannelSummaryResponse summary = new ChannelSummaryResponse(
+                    ch.getId(),
+                    ch.getUserId(),
+                    ch.getHandle(),
+                    ch.getName(),
+                    ch.getAvatarUrl(),
+                    ch.getSubscriberCount()
+            );
+            result.put(ch.getId(), summary);
+            if (ch.getUserId() != null) {
+                result.put(ch.getUserId(), summary);
+            }
+        }
+        return result;
     }
 
     private ChannelResponse mapToChannelResponse(Channel channel, boolean isSubscribed) {

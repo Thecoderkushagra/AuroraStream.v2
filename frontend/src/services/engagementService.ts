@@ -7,10 +7,12 @@ import {
   type EnrichedWatchHistoryResponse,
   type EnrichedMyListResponse,
   type MyListToggleResponse,
+  type LikeToggleResponse,
+  type LikeStatusResponse,
 } from '@/types/engagement';
 
 /**
- * Service managing real-time playback progress, resume markers, watch history, and MyList bookmarks.
+ * Service managing real-time playback progress, resume markers, watch history, MyList bookmarks, and video likes.
  */
 export const engagementService = {
   /**
@@ -62,6 +64,26 @@ export const engagementService = {
       {
         params: { page, size },
       }
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Toggles like state on a video via POST /api/v1/engagement/like/{videoId}.
+   */
+  async toggleLike(videoId: string): Promise<LikeToggleResponse> {
+    const response = await apiClient.post<ApiResponse<LikeToggleResponse>>(
+      `/api/v1/engagement/like/${videoId}`
+    );
+    return response.data.data;
+  },
+
+  /**
+   * Fetches like status of a video for the current user via GET /api/v1/engagement/like/{videoId}.
+   */
+  async getLikeStatus(videoId: string): Promise<LikeStatusResponse> {
+    const response = await apiClient.get<ApiResponse<LikeStatusResponse>>(
+      `/api/v1/engagement/like/${videoId}`
     );
     return response.data.data;
   },

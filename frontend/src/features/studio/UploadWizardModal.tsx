@@ -13,6 +13,7 @@ import {
   Tag,
   Loader2,
 } from 'lucide-react';
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export interface UploadWizardModalProps {
   isOpen: boolean;
@@ -87,12 +88,16 @@ export const UploadWizardModal: React.FC<UploadWizardModalProps> = ({
   const processSelectedFile = (file: File) => {
     setErrorMessage(null);
     if (!file.type.startsWith('video/') && !file.name.match(/\.(mp4|mov|mkv|webm|avi)$/i)) {
-      setErrorMessage('Please select a valid video format (.mp4, .mov, .mkv, .webm)');
+      const msg = 'Please select a valid video format (.mp4, .mov, .mkv, .webm)';
+      setErrorMessage(msg);
+      toastError(msg);
       return;
     }
     // Max 2GB
     if (file.size > 2 * 1024 * 1024 * 1024) {
-      setErrorMessage('File size exceeds maximum allowable limit of 2GB');
+      const msg = 'File size exceeds maximum allowable limit of 2GB';
+      setErrorMessage(msg);
+      toastError(msg);
       return;
     }
 
@@ -119,7 +124,9 @@ export const UploadWizardModal: React.FC<UploadWizardModalProps> = ({
   const handleStartUpload = async () => {
     if (!selectedFile) return;
     if (!title.trim()) {
-      setErrorMessage('Please enter a video title');
+      const msg = 'Please enter a video title';
+      setErrorMessage(msg);
+      toastError(msg);
       return;
     }
 
@@ -156,12 +163,13 @@ export const UploadWizardModal: React.FC<UploadWizardModalProps> = ({
       });
 
       setStep('COMPLETE');
+      toastSuccess('Video uploaded and queued for processing!');
       onSuccess();
     } catch (err: unknown) {
       console.error('Upload pipeline failed:', err);
-      setErrorMessage(
-        err instanceof Error ? err.message : 'Failed to complete video upload to storage'
-      );
+      const errMsg = err instanceof Error ? err.message : 'Failed to complete video upload to storage';
+      setErrorMessage(errMsg);
+      toastError(`Upload failed: ${errMsg}`);
       setStep('METADATA');
     }
   };

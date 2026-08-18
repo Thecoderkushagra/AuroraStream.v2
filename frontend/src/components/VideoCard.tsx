@@ -10,6 +10,7 @@ export interface VideoCardProps {
   viewCount: number;
   channelName: string;
   channelAvatarUrl?: string;
+  channelId?: string;
   createdAt?: string;
   onSelect?: (id: string) => void;
 }
@@ -22,6 +23,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   viewCount,
   channelName,
   channelAvatarUrl,
+  channelId,
   createdAt,
   onSelect,
 }) => {
@@ -46,6 +48,13 @@ export const VideoCard: React.FC<VideoCardProps> = ({
       onSelect(id);
     } else {
       navigate(`/watch/${id}`);
+    }
+  };
+
+  const handleChannelClick = (e: React.MouseEvent) => {
+    if (channelId) {
+      e.stopPropagation();
+      navigate(`/channel/${channelId}`);
     }
   };
 
@@ -84,7 +93,10 @@ export const VideoCard: React.FC<VideoCardProps> = ({
       {/* Video Details */}
       <div className="flex gap-3 px-0.5">
         {/* Channel Avatar */}
-        <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 border border-[#27272a] overflow-hidden">
+        <div
+          onClick={handleChannelClick}
+          className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-[11px] font-bold text-white shrink-0 border border-[#27272a] overflow-hidden hover:ring-2 hover:ring-sky-400 transition-all"
+        >
           {channelAvatarUrl ? (
             <img
               src={channelAvatarUrl}
@@ -103,7 +115,10 @@ export const VideoCard: React.FC<VideoCardProps> = ({
           <h4 className="text-sm font-bold text-white leading-snug line-clamp-2 group-hover:text-sky-400 transition-colors">
             {title}
           </h4>
-          <span className="text-xs text-[#a1a1aa] mt-1 truncate hover:text-white transition-colors">
+          <span
+            onClick={handleChannelClick}
+            className="text-xs text-[#a1a1aa] mt-1 truncate hover:text-white hover:underline transition-colors"
+          >
             {channelName}
           </span>
           <div className="flex items-center gap-1.5 text-[11px] text-[#71717a] mt-0.5">

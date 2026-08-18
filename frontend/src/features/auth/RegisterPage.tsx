@@ -3,8 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Sparkles, Eye, EyeOff, AlertCircle, AtSign, CheckCircle2 } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, AtSign, CheckCircle2 } from 'lucide-react';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import axios from 'axios';
+
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export const RegisterPage: React.FC = () => {
   const [name, setName] = useState('');
@@ -28,17 +31,23 @@ export const RegisterPage: React.FC = () => {
     setError(null);
 
     if (!name.trim()) {
-      setError('Please provide your full name');
+      const msg = 'Please provide your full name';
+      setError(msg);
+      toastError(msg);
       return;
     }
 
     if (!isHandleValid) {
-      setError('Channel handle must be 3-30 alphanumeric characters (underscores and hyphens allowed)');
+      const msg = 'Channel handle must be 3-30 alphanumeric characters (underscores and hyphens allowed)';
+      setError(msg);
+      toastError(msg);
       return;
     }
 
     if (!isPasswordValid) {
-      setError('Password must be at least 8 characters long');
+      const msg = 'Password must be at least 8 characters long';
+      setError(msg);
+      toastError(msg);
       return;
     }
 
@@ -50,13 +59,15 @@ export const RegisterPage: React.FC = () => {
         email: email.trim(),
         password,
       });
+      toastSuccess('Account created successfully! Welcome to AuroraStream.');
       navigate('/', { replace: true });
     } catch (err: unknown) {
+      let msg = 'Failed to create account. Email or handle may already be taken.';
       if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else {
-        setError('Failed to create account. Email or handle may already be taken.');
+        msg = err.response.data.message;
       }
+      setError(msg);
+      toastError(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -71,13 +82,8 @@ export const RegisterPage: React.FC = () => {
 
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-8">
-          <Link to="/" className="flex items-center gap-2.5 mb-4 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2563eb] to-[#00d4ff] flex items-center justify-center shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-extrabold text-xl tracking-tight text-white leading-none">
-              AURORA<span className="text-[#00d4ff]">STREAM</span>
-            </span>
+          <Link to="/" className="mb-4 group">
+            <BrandLogo size="lg" />
           </Link>
           <h1 className="text-2xl font-bold text-white tracking-tight">Create Your Account</h1>
           <p className="text-xs text-[#71717a] mt-1">

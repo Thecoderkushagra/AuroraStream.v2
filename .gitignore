@@ -66,6 +66,8 @@ coverage/
 # Temporary files
 tmp/
 temp/
+.pids
+logs
 
 # LLM Instruction
 AGENTS.md

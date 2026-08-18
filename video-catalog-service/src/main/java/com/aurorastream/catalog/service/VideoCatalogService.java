@@ -63,11 +63,26 @@ public class VideoCatalogService {
 
     @Transactional(readOnly = true)
     public Page<EnrichedVideoResponse> getEnrichedPublicCatalog(Pageable pageable) {
-        Page<Video> videoPage = videoRepository.findByStatusAndVisibility(
-                VideoStatus.READY,
-                VideoVisibility.PUBLIC,
-                pageable
-        );
+        return getEnrichedPublicCatalog(null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<EnrichedVideoResponse> getEnrichedPublicCatalog(String category, Pageable pageable) {
+        Page<Video> videoPage;
+        if (category != null && !category.isBlank() && !"all".equalsIgnoreCase(category.trim())) {
+            videoPage = videoRepository.findByStatusAndVisibilityAndCategoryIgnoreCase(
+                    VideoStatus.READY,
+                    VideoVisibility.PUBLIC,
+                    category.trim(),
+                    pageable
+            );
+        } else {
+            videoPage = videoRepository.findByStatusAndVisibility(
+                    VideoStatus.READY,
+                    VideoVisibility.PUBLIC,
+                    pageable
+            );
+        }
 
         if (videoPage.isEmpty()) {
             return Page.empty(pageable);
@@ -126,6 +141,26 @@ public class VideoCatalogService {
         return page.map(StudioVideoService::mapToResponse);
     }
 
+    @Transactional
+    public long recordView(UUID videoId) {
+        videoRepository.incrementViewCount(videoId);
+        return videoRepository.findById(videoId)
+                .map(Video::getViewCount)
+                .orElse(0L);
+    }
+
+    @Transactional
+    public long adjustLikeCount(UUID videoId, boolean increment) {
+        if (increment) {
+            videoRepository.incrementLikeCount(videoId);
+        } else {
+            videoRepository.decrementLikeCount(videoId);
+        }
+        return videoRepository.findById(videoId)
+                .map(Video::getLikeCount)
+                .orElse(0L);
+    }
+
     private Map<UUID, ChannelSummaryResponse> fetchChannelsBatch(List<UUID> channelIds) {
         try {
             ApiResponse<Map<UUID, ChannelSummaryResponse>> response = channelServiceClient.getChannelsBatch(channelIds);
@@ -151,6 +186,12 @@ public class VideoCatalogService {
             );
         }
 
+        String hlsUrl = video.getHlsMasterUrl();
+        if (hlsUrl != null && !hlsUrl.isBlank() && !hlsUrl.startsWith("http://") && !hlsUrl.startsWith("https://")) {
+            String cleanPath = hlsUrl.startsWith("/") ? hlsUrl.substring(1) : hlsUrl;
+            hlsUrl = "http://localhost:9000/aurora-hls-streams/" + cleanPath;
+        }
+
         return new EnrichedVideoResponse(
                 video.getId(),
                 video.getTitle(),
@@ -160,7 +201,7 @@ public class VideoCatalogService {
                 video.getVisibility(),
                 video.getStatus(),
                 video.getDurationSeconds(),
-                video.getHlsMasterUrl(),
+                hlsUrl,
                 video.getThumbnailUrl(),
                 video.getViewCount(),
                 video.getLikeCount(),

@@ -25,6 +25,7 @@ services:
   tempo:
     image: grafana/tempo:2.5.0
     container_name: aurora-tempo
+    user: root
     restart: unless-stopped
     command: [ "-config.file=/etc/tempo.yaml" ]
     volumes:
@@ -41,6 +42,7 @@ services:
   loki:
     image: grafana/loki:3.1.0
     container_name: aurora-loki
+    user: root
     restart: unless-stopped
     command: [ "-config.file=/etc/loki/local-config.yaml" ]
     volumes:

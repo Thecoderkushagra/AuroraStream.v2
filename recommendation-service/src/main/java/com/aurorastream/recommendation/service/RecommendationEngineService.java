@@ -242,6 +242,12 @@ public class RecommendationEngineService {
     }
 
     private RecommendedVideoResponse mapToResponse(VideoDocument doc, double score) {
+        String hlsUrl = doc.getHlsMasterUrl();
+        if (hlsUrl != null && !hlsUrl.isBlank() && !hlsUrl.startsWith("http://") && !hlsUrl.startsWith("https://")) {
+            String cleanPath = hlsUrl.startsWith("/") ? hlsUrl.substring(1) : hlsUrl;
+            hlsUrl = "http://localhost:9000/aurora-hls-streams/" + cleanPath;
+        }
+
         return new RecommendedVideoResponse(
                 doc.getId(),
                 doc.getChannelId(),
@@ -251,7 +257,7 @@ public class RecommendationEngineService {
                 doc.getTags() != null ? doc.getTags() : Collections.emptyList(),
                 doc.getDurationSeconds() != null ? doc.getDurationSeconds() : 0,
                 doc.getThumbnailUrl(),
-                doc.getHlsMasterUrl(),
+                hlsUrl,
                 doc.getViewCount() != null ? doc.getViewCount() : 0L,
                 doc.getLikeCount() != null ? doc.getLikeCount() : 0L,
                 doc.getCreatedAt(),

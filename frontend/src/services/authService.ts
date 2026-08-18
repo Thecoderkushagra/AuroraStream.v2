@@ -15,36 +15,59 @@ import {
 export const authService = {
   /**
    * Authenticates user credentials via POST /api/v1/auth/login.
-   * Gateway & backend set secure HttpOnly cookies for session management.
+   * Stores JWT accessToken & refreshToken in localStorage and returns authenticated user.
    */
   async login(credentials: LoginRequest): Promise<User> {
     const response = await apiClient.post<ApiResponse<AuthResponsePayload>>(
       '/api/v1/auth/login',
       credentials
     );
-    return response.data.data.user;
+    const { accessToken, refreshToken, user } = response.data.data;
+    if (accessToken) {
+      localStorage.setItem('aurora_access_token', accessToken);
+    }
+    if (refreshToken) {
+      localStorage.setItem('aurora_refresh_token', refreshToken);
+    }
+    return user;
   },
 
   /**
    * Registers a new user and creator channel via POST /api/v1/auth/register.
+   * Stores JWT accessToken & refreshToken in localStorage and returns registered user.
    */
   async register(data: RegisterRequest): Promise<User> {
     const response = await apiClient.post<ApiResponse<AuthResponsePayload>>(
       '/api/v1/auth/register',
       data
     );
-    return response.data.data.user;
+    const { accessToken, refreshToken, user } = response.data.data;
+    if (accessToken) {
+      localStorage.setItem('aurora_access_token', accessToken);
+    }
+    if (refreshToken) {
+      localStorage.setItem('aurora_refresh_token', refreshToken);
+    }
+    return user;
   },
 
   /**
-   * Logs out user session and revokes refresh tokens via POST /api/v1/auth/logout.
+   * Logs out user session, revokes refresh tokens via POST /api/v1/auth/logout,
+   * and clears local token storage.
    */
   async logout(): Promise<void> {
-    await apiClient.post<ApiResponse<void>>('/api/v1/auth/logout');
+    try {
+      await apiClient.post<ApiResponse<void>>('/api/v1/auth/logout');
+    } catch (err) {
+      console.warn('Logout API call failed, proceeding to clear local session:', err);
+    } finally {
+      localStorage.removeItem('aurora_access_token');
+      localStorage.removeItem('aurora_refresh_token');
+    }
   },
 
   /**
-   * Retrieves active session user profile via GET /api/v1/auth/me (or /api/v1/users/me).
+   * Retrieves active session user profile via GET /api/v1/auth/me.
    */
   async getCurrentUser(): Promise<User> {
     const response = await apiClient.get<ApiResponse<User>>('/api/v1/auth/me');

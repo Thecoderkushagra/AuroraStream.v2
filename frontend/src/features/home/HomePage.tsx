@@ -122,6 +122,7 @@ export const HomePage: React.FC = () => {
                   viewCount={video.viewCount}
                   channelName={video.channel?.name || 'Creator'}
                   channelAvatarUrl={video.channel?.avatarUrl}
+                  channelId={video.channel?.id}
                   createdAt={video.createdAt}
                 />
               ))}
@@ -164,6 +165,7 @@ export const HomePage: React.FC = () => {
                   viewCount={video.viewCount}
                   channelName={video.channel?.name || 'Creator'}
                   channelAvatarUrl={video.channel?.avatarUrl}
+                  channelId={video.channel?.id}
                   createdAt={video.createdAt}
                 />
               ))}

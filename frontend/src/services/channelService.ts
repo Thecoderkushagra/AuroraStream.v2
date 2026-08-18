@@ -33,4 +33,37 @@ export const channelService = {
     );
     return response.data.data;
   },
+
+  /**
+   * Fetches channels the authenticated user is subscribed to via GET /api/v1/channels/subscriptions/me.
+   */
+  async getMySubscriptions(): Promise<ChannelProfile[]> {
+    const response = await apiClient.get<ApiResponse<ChannelProfile[]>>(
+      '/api/v1/channels/subscriptions/me'
+    );
+    return response.data.data || [];
+  },
+
+  /**
+   * Fetches recommended creators via GET /api/v1/channels/recommended.
+   */
+  async getRecommendedChannels(): Promise<ChannelProfile[]> {
+    const response = await apiClient.get<ApiResponse<ChannelProfile[]>>(
+      '/api/v1/channels/recommended'
+    );
+    return response.data.data || [];
+  },
+
+  /**
+   * Searches creators / channels by name or handle via GET /api/v1/channels/search.
+   */
+  async searchChannels(query?: string): Promise<ChannelProfile[]> {
+    const response = await apiClient.get<ApiResponse<ChannelProfile[]>>(
+      '/api/v1/channels/search',
+      {
+        params: { q: query || undefined },
+      }
+    );
+    return response.data.data || [];
+  },
 };

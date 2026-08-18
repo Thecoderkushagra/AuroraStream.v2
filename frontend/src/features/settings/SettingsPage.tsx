@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/Input';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Settings, Shield, Key, User as UserIcon, Check, AlertCircle } from 'lucide-react';
+import { toastSuccess, toastError } from '@/utils/toast';
 import axios from 'axios';
 
 export const SettingsPage: React.FC = () => {
@@ -39,7 +40,9 @@ export const SettingsPage: React.FC = () => {
     setProfileError(null);
 
     if (!displayName.trim()) {
-      setProfileError('Display name cannot be empty');
+      const msg = 'Display name cannot be empty';
+      setProfileError(msg);
+      toastError(msg);
       return;
     }
 
@@ -49,13 +52,16 @@ export const SettingsPage: React.FC = () => {
         name: displayName.trim(),
         avatarUrl: avatarUrl.trim() || undefined,
       });
-      setProfileSuccess('Profile updated successfully!');
+      const msg = 'Profile updated successfully!';
+      setProfileSuccess(msg);
+      toastSuccess(msg);
     } catch (err: unknown) {
+      let msg = 'Failed to update profile.';
       if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setProfileError(err.response.data.message);
-      } else {
-        setProfileError('Failed to update profile.');
+        msg = err.response.data.message;
       }
+      setProfileError(msg);
+      toastError(msg);
     } finally {
       setIsSavingProfile(false);
     }
@@ -67,17 +73,23 @@ export const SettingsPage: React.FC = () => {
     setPasswordError(null);
 
     if (!currentPassword || !newPassword) {
-      setPasswordError('Please fill in both current and new password fields');
+      const msg = 'Please fill in both current and new password fields';
+      setPasswordError(msg);
+      toastError(msg);
       return;
     }
 
     if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long');
+      const msg = 'New password must be at least 8 characters long';
+      setPasswordError(msg);
+      toastError(msg);
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match');
+      const msg = 'New passwords do not match';
+      setPasswordError(msg);
+      toastError(msg);
       return;
     }
 
@@ -87,16 +99,19 @@ export const SettingsPage: React.FC = () => {
         currentPassword,
         newPassword,
       });
-      setPasswordSuccess('Password changed successfully!');
+      const msg = 'Password changed successfully!';
+      setPasswordSuccess(msg);
+      toastSuccess(msg);
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (err: unknown) {
+      let msg = 'Failed to change password. Current password may be incorrect.';
       if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setPasswordError(err.response.data.message);
-      } else {
-        setPasswordError('Failed to change password. Current password may be incorrect.');
+        msg = err.response.data.message;
       }
+      setPasswordError(msg);
+      toastError(msg);
     } finally {
       setIsChangingPassword(false);
     }

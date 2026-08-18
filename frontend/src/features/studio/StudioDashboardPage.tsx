@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { studioService } from '@/services/studioService';
+import { channelService } from '@/services/channelService';
+import { useAuth } from '@/hooks/useAuth';
 import { type StudioVideoItem } from '@/types/studio';
 import { UploadWizardModal } from './UploadWizardModal';
 import { Button } from '@/components/ui/Button';
@@ -9,7 +11,7 @@ import {
   Video,
   Plus,
   Eye,
-  ThumbsUp,
+  Users,
   Trash2,
   ExternalLink,
   Loader2,
@@ -18,14 +20,31 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export const StudioDashboardPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [videos, setVideos] = useState<StudioVideoItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
+
+  const [subscriberCount, setSubscriberCount] = useState<number>(user?.channel?.subscriberCount || 0);
+
+  const fetchChannelData = useCallback(async () => {
+    if (user?.channel?.id) {
+      try {
+        const ch = await channelService.getChannelById(user.channel.id);
+        if (ch) {
+          setSubscriberCount(ch.subscriberCount);
+        }
+      } catch {
+        // Fallback to user context subscriber count
+      }
+    }
+  }, [user?.channel?.id]);
 
   const fetchVideos = useCallback(async (quiet = false) => {
     if (!quiet) setIsLoading(true);
@@ -34,17 +53,19 @@ export const StudioDashboardPage: React.FC = () => {
     try {
       const page = await studioService.getChannelVideos(0, 50);
       setVideos(page.content || []);
+      fetchChannelData();
     } catch (err) {
       console.error('Failed to load studio videos:', err);
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, []);
+  }, [fetchChannelData]);
 
   useEffect(() => {
     fetchVideos();
-  }, [fetchVideos]);
+    fetchChannelData();
+  }, [fetchVideos, fetchChannelData]);
 
   // Polling interval (10s) if any video is actively PROCESSING or UPLOADING
   useEffect(() => {
@@ -66,15 +87,16 @@ export const StudioDashboardPage: React.FC = () => {
       try {
         await studioService.deleteVideo(videoId);
         setVideos((prev) => prev.filter((v) => v.id !== videoId));
+        toastSuccess('Video deleted successfully');
       } catch (err) {
         console.error('Failed to delete video:', err);
+        toastError('Failed to delete video');
       }
     }
   };
 
   // Metrics
   const totalViews = videos.reduce((acc, v) => acc + (v.viewCount || 0), 0);
-  const totalLikes = videos.reduce((acc, v) => acc + (v.likeCount || 0), 0);
   const readyCount = videos.filter((v) => v.status === 'READY').length;
 
   const formatDuration = (seconds: number): string => {
@@ -162,12 +184,12 @@ export const StudioDashboardPage: React.FC = () => {
         <Card>
           <CardContent className="flex items-center justify-between p-6">
             <div className="flex flex-col">
-              <span className="text-xs font-semibold text-[#71717a] uppercase tracking-wider">Likes Received</span>
-              <span className="text-2xl font-extrabold text-white mt-1">{totalLikes.toLocaleString()}</span>
-              <span className="text-[11px] text-purple-400 mt-0.5">Audience engagement</span>
+              <span className="text-xs font-semibold text-[#71717a] uppercase tracking-wider">Total Subscribers</span>
+              <span className="text-2xl font-extrabold text-white mt-1">{subscriberCount.toLocaleString()}</span>
+              <span className="text-[11px] text-purple-400 mt-0.5">Active channel audience</span>
             </div>
             <div className="w-12 h-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center">
-              <ThumbsUp className="w-6 h-6 text-purple-400" />
+              <Users className="w-6 h-6 text-purple-400" />
             </div>
           </CardContent>
         </Card>

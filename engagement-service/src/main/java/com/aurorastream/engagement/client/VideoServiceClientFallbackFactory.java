@@ -27,6 +27,20 @@ public class VideoServiceClientFallbackFactory implements FallbackFactory<VideoS
                         cause != null ? cause.getMessage() : "Unknown");
                 return ApiResponse.success(Collections.emptyMap(), "Degraded mode: video metadata unavailable");
             }
+
+            @Override
+            public ApiResponse<Long> adjustLikeCount(UUID id, boolean increment) {
+                log.warn("VideoServiceClient degraded mode for adjustLikeCount id={}. Cause: {}",
+                        id, cause != null ? cause.getMessage() : "Unknown");
+                return ApiResponse.success(0L, "Degraded mode: like adjustment delayed");
+            }
+
+            @Override
+            public ApiResponse<Long> recordViewInternal(UUID id) {
+                log.warn("VideoServiceClient degraded mode for recordViewInternal id={}. Cause: {}",
+                        id, cause != null ? cause.getMessage() : "Unknown");
+                return ApiResponse.success(0L, "Degraded mode: view record delayed");
+            }
         };
     }
 }

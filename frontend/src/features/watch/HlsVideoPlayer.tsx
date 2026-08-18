@@ -112,6 +112,10 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
     const video = videoRef.current;
     if (!video || !src) return;
 
+    const streamUrl = src.startsWith('http://') || src.startsWith('https://')
+      ? src
+      : `http://localhost:9000/aurora-hls-streams/${src.replace(/^\/+/, '')}`;
+
     // Clean up prior instance
     if (hlsRef.current) {
       hlsRef.current.destroy();
@@ -126,7 +130,7 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
       });
       hlsRef.current = hls;
 
-      hls.loadSource(src);
+      hls.loadSource(streamUrl);
       hls.attachMedia(video);
 
       hls.on(Hls.Events.MANIFEST_PARSED, (_, data) => {
@@ -163,7 +167,7 @@ export const HlsVideoPlayer: React.FC<HlsVideoPlayerProps> = ({videoId, src, pos
       });
     } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
       // Native Apple Safari HLS fallback
-      video.src = src;
+      video.src = streamUrl;
       if (autoPlay) {
         video.play().catch(() => setIsPlaying(false));
       }

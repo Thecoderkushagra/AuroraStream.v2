@@ -3,8 +3,11 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Sparkles, Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle } from 'lucide-react';
+import { BrandLogo } from '@/components/common/BrandLogo';
 import axios from 'axios';
+
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -24,20 +27,24 @@ export const LoginPage: React.FC = () => {
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Please enter both email and password');
+      const msg = 'Please enter both email and password';
+      setError(msg);
+      toastError(msg);
       return;
     }
 
     setIsSubmitting(true);
     try {
       await login({ email: email.trim(), password });
+      toastSuccess(`Welcome back!`);
       navigate(from, { replace: true });
     } catch (err: unknown) {
+      let msg = 'Failed to sign in. Please check your credentials.';
       if (axios.isAxiosError(err) && err.response?.data?.message) {
-        setError(err.response.data.message);
-      } else {
-        setError('Failed to sign in. Please check your credentials.');
+        msg = err.response.data.message;
       }
+      setError(msg);
+      toastError(msg);
     } finally {
       setIsSubmitting(false);
     }
@@ -52,13 +59,8 @@ export const LoginPage: React.FC = () => {
 
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-8">
-          <Link to="/" className="flex items-center gap-2.5 mb-4 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2563eb] to-[#00d4ff] flex items-center justify-center shadow-lg shadow-cyan-500/20 group-hover:scale-105 transition-transform">
-              <Sparkles className="w-5 h-5 text-white" />
-            </div>
-            <span className="font-extrabold text-xl tracking-tight text-white leading-none">
-              AURORA<span className="text-[#00d4ff]">STREAM</span>
-            </span>
+          <Link to="/" className="mb-4 group">
+            <BrandLogo size="lg" />
           </Link>
           <h1 className="text-2xl font-bold text-white tracking-tight">Welcome Back</h1>
           <p className="text-xs text-[#71717a] mt-1">Sign in to your account to resume streaming and creator tools</p>

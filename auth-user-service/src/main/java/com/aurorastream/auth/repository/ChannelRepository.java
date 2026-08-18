@@ -21,6 +21,12 @@ public interface ChannelRepository extends JpaRepository<Channel, UUID> {
 
     List<Channel> findAllByIdIn(Collection<UUID> ids);
 
+    List<Channel> findAllByIdInOrUserIdIn(Collection<UUID> ids, Collection<UUID> userIds);
+
+    List<Channel> findTop20ByOrderBySubscriberCountDesc();
+
+    List<Channel> findByNameContainingIgnoreCaseOrHandleContainingIgnoreCase(String name, String handle);
+
     boolean existsByHandle(String handle);
 
     boolean existsByUserId(UUID userId);

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { cn } from '@/utils/cn';
 import {ThumbsUp, Bookmark, Share2, Bell, Check, Play, Loader2,} from 'lucide-react';
+import { toastSuccess, toastInfo, toastError } from '@/utils/toast';
 
 export const WatchPage: React.FC = () => {
   const { videoId } = useParams<{ videoId: string }>();
@@ -56,6 +57,28 @@ export const WatchPage: React.FC = () => {
               })
               .catch(() => {});
           }
+
+          // Record view count
+          catalogService
+            .recordView(videoId)
+            .then((updatedViews) => {
+              if (isMounted && typeof updatedViews === 'number') {
+                setVideo((prev) => (prev ? { ...prev, viewCount: updatedViews } : null));
+              }
+            })
+            .catch(() => {});
+
+          // Fetch user like status
+          if (isAuthenticated) {
+            engagementService
+              .getLikeStatus(videoId)
+              .then((status) => {
+                if (isMounted && status) {
+                  setIsLiked(status.isLiked);
+                }
+              })
+              .catch(() => {});
+          }
         }
       } catch (err) {
         console.error('Failed to load video details:', err);
@@ -71,7 +94,29 @@ export const WatchPage: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [videoId]);
+  }, [videoId, isAuthenticated]);
+
+  const handleToggleLike = async () => {
+    if (!videoId) return;
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    try {
+      const res = await engagementService.toggleLike(videoId);
+      setIsLiked(res.isLiked);
+      setVideo((prev) => (prev ? { ...prev, likeCount: res.likeCount } : null));
+      if (res.isLiked) {
+        toastSuccess('Added to Liked Videos');
+      } else {
+        toastInfo('Removed from Liked Videos');
+      }
+    } catch (err) {
+      console.error('Failed to toggle like:', err);
+      toastError('Failed to update like status');
+    }
+  };
 
   const handleToggleMyList = async () => {
     if (!videoId) return;
@@ -83,8 +128,14 @@ export const WatchPage: React.FC = () => {
     try {
       const res = await engagementService.toggleMyList(videoId);
       setInMyList(res.inList);
+      if (res.inList) {
+        toastSuccess('Added to My List');
+      } else {
+        toastInfo('Removed from My List');
+      }
     } catch (err) {
       console.error('Failed to toggle My List:', err);
+      toastError('Failed to update My List');
     }
   };
 
@@ -99,15 +150,26 @@ export const WatchPage: React.FC = () => {
       const res = await channelService.toggleSubscription(video.channel.id);
       setIsSubscribed(res.subscribed);
       setSubscriberCount(res.currentSubscriberCount);
+      if (res.subscribed) {
+        toastSuccess(`Subscribed to ${video.channel.name}`);
+      } else {
+        toastInfo(`Unsubscribed from ${video.channel.name}`);
+      }
     } catch (err) {
       console.error('Failed to toggle subscription:', err);
+      toastError('Failed to update subscription');
     }
   };
 
-  const handleShare = () => {
-    navigator.clipboard.writeText(window.location.href);
-    setShareCopied(true);
-    setTimeout(() => setShareCopied(false), 3000);
+  const handleShare = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setShareCopied(true);
+      toastSuccess('Link copied to clipboard!');
+      setTimeout(() => setShareCopied(false), 3000);
+    } catch {
+      toastError('Failed to copy link to clipboard');
+    }
   };
 
   if (isLoading) {
@@ -139,7 +201,13 @@ export const WatchPage: React.FC = () => {
         {/* Custom HLS Player */}
         <HlsVideoPlayer
           videoId={video.id}
-          src={video.hlsMasterUrl || `http://localhost:9000/aurora-hls-streams/hls/${video.id}/master.m3u8`}
+          src={
+            video.hlsMasterUrl && (video.hlsMasterUrl.startsWith('http://') || video.hlsMasterUrl.startsWith('https://'))
+              ? video.hlsMasterUrl
+              : video.hlsMasterUrl && video.hlsMasterUrl.trim().length > 0
+                ? `http://localhost:9000/aurora-hls-streams/${video.hlsMasterUrl.replace(/^\/+/, '')}`
+                : `http://localhost:9000/aurora-hls-streams/hls/${video.id}/master.m3u8`
+          }
           poster={video.thumbnailUrl}
           title={video.title}
           autoPlay={true}
@@ -172,11 +240,11 @@ export const WatchPage: React.FC = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => setIsLiked(!isLiked)}
+                onClick={handleToggleLike}
                 className={cn('gap-2', isLiked && 'text-blue-400 border-blue-500/40 bg-blue-500/10')}
               >
                 <ThumbsUp className="w-4 h-4" />
-                <span>{video.likeCount + (isLiked ? 1 : 0)}</span>
+                <span>{video.likeCount.toLocaleString()}</span>
               </Button>
 
               <Button

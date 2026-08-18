@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { Loader2 } from 'lucide-react';
+import { toastWarning } from '@/utils/toast';
 
 export interface ProtectedRouteProps {
   children?: React.ReactNode;
@@ -10,6 +11,12 @@ export interface ProtectedRouteProps {
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      toastWarning('Please sign in to continue.');
+    }
+  }, [isLoading, isAuthenticated]);
 
   if (isLoading) {
     return (

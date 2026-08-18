@@ -11,13 +11,17 @@ import {
  */
 export const catalogService = {
   /**
-   * Fetches paginated public video catalog from video-catalog-service.
+   * Fetches paginated public video catalog from video-catalog-service with optional category filter.
    */
-  async getPublicCatalog(page = 0, size = 12): Promise<Page<EnrichedVideoResponse>> {
+  async getPublicCatalog(page = 0, size = 12, category?: string): Promise<Page<EnrichedVideoResponse>> {
     const response = await apiClient.get<ApiResponse<Page<EnrichedVideoResponse>>>(
       '/api/v1/videos/public',
       {
-        params: { page, size },
+        params: {
+          page,
+          size,
+          category: category && category.toLowerCase() !== 'all' ? category : undefined,
+        },
       }
     );
     return response.data.data;
@@ -71,4 +75,13 @@ export const catalogService = {
     );
     return response.data.data;
   },
+
+  /**
+   * Atomically records a view for the video stream.
+   */
+  async recordView(videoId: string): Promise<number> {
+    const response = await apiClient.post<ApiResponse<number>>(`/api/v1/videos/${videoId}/view`);
+    return response.data.data;
+  },
 };
+

@@ -4,6 +4,7 @@ import { engagementService } from '@/services/engagementService';
 import { type EnrichedMyListResponse } from '@/types/engagement';
 import { Badge } from '@/components/ui/Badge';
 import { Bookmark, Play, Trash2, Loader2 } from 'lucide-react';
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export const MyListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -40,8 +41,10 @@ export const MyListPage: React.FC = () => {
     try {
       await engagementService.toggleMyList(videoId);
       setListItems((prev) => prev.filter((item) => item.videoId !== videoId));
+      toastSuccess('Removed from My List');
     } catch (err) {
       console.error('Failed to remove from list:', err);
+      toastError('Failed to remove from My List');
     }
   };
 

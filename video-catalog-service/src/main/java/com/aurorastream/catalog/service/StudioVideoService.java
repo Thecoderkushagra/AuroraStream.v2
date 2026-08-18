@@ -152,6 +152,12 @@ public class StudioVideoService {
     }
 
     public static VideoResponse mapToResponse(Video video) {
+        String hlsUrl = video.getHlsMasterUrl();
+        if (hlsUrl != null && !hlsUrl.isBlank() && !hlsUrl.startsWith("http://") && !hlsUrl.startsWith("https://")) {
+            String cleanPath = hlsUrl.startsWith("/") ? hlsUrl.substring(1) : hlsUrl;
+            hlsUrl = "http://localhost:9000/aurora-hls-streams/" + cleanPath;
+        }
+
         return new VideoResponse(
                 video.getId(),
                 video.getChannelId(),
@@ -162,7 +168,7 @@ public class StudioVideoService {
                 video.getVisibility(),
                 video.getStatus(),
                 video.getDurationSeconds(),
-                video.getHlsMasterUrl(),
+                hlsUrl,
                 video.getThumbnailUrl(),
                 video.getViewCount(),
                 video.getLikeCount(),

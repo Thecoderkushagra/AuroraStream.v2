@@ -85,6 +85,11 @@ public class VideoSearchService {
         List<VideoSearchHitResponse> videos = searchHits.getSearchHits().stream()
                 .map(hit -> {
                     VideoDocument doc = hit.getContent();
+                    String hlsUrl = doc.getHlsMasterUrl();
+                    if (hlsUrl != null && !hlsUrl.isBlank() && !hlsUrl.startsWith("http://") && !hlsUrl.startsWith("https://")) {
+                        String cleanPath = hlsUrl.startsWith("/") ? hlsUrl.substring(1) : hlsUrl;
+                        hlsUrl = "http://localhost:9000/aurora-hls-streams/" + cleanPath;
+                    }
                     return new VideoSearchHitResponse(
                             doc.getId(),
                             doc.getChannelId(),
@@ -95,7 +100,7 @@ public class VideoSearchService {
                             doc.getTags(),
                             doc.getDurationSeconds(),
                             doc.getThumbnailUrl(),
-                            doc.getHlsMasterUrl(),
+                            hlsUrl,
                             doc.getViewCount(),
                             doc.getLikeCount(),
                             doc.getCreatedAt()

@@ -35,3 +35,15 @@ export interface MyListToggleResponse {
   videoId: string;
   inList: boolean;
 }
+
+export interface LikeToggleResponse {
+  videoId: string;
+  isLiked: boolean;
+  likeCount: number;
+}
+
+export interface LikeStatusResponse {
+  videoId: string;
+  isLiked: boolean;
+}
+

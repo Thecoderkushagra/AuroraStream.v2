@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +32,12 @@ public class VideoCatalogController {
         return ApiResponse.success(response, "Video metadata retrieved successfully");
     }
 
+    @PostMapping("/{id}/view")
+    public ApiResponse<Long> recordView(@PathVariable("id") UUID id) {
+        long currentViews = videoCatalogService.recordView(id);
+        return ApiResponse.success(currentViews, "Video view recorded successfully");
+    }
+
     @GetMapping("/channel/{channelId}")
     public ApiResponse<Page<EnrichedVideoResponse>> getVideosByChannel(
             @PathVariable("channelId") UUID channelId,
@@ -48,6 +55,7 @@ public class VideoCatalogController {
 
     @GetMapping("/public")
     public ApiResponse<Page<EnrichedVideoResponse>> getPublicCatalog(
+            @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
@@ -56,7 +64,7 @@ public class VideoCatalogController {
                 size,
                 Sort.by(Sort.Direction.DESC, "createdAt")
         );
-        Page<EnrichedVideoResponse> response = videoCatalogService.getEnrichedPublicCatalog(pageRequest);
+        Page<EnrichedVideoResponse> response = videoCatalogService.getEnrichedPublicCatalog(category, pageRequest);
         return ApiResponse.success(response, "Public video catalog feed retrieved successfully");
     }
 }

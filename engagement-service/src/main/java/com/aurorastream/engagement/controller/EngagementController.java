@@ -6,8 +6,11 @@ import com.aurorastream.common.exception.UnauthorizedException;
 import com.aurorastream.engagement.dto.request.PlaybackProgressRequest;
 import com.aurorastream.engagement.dto.response.EnrichedMyListResponse;
 import com.aurorastream.engagement.dto.response.EnrichedWatchHistoryResponse;
+import com.aurorastream.engagement.dto.response.LikeStatusResponse;
+import com.aurorastream.engagement.dto.response.LikeToggleResponse;
 import com.aurorastream.engagement.dto.response.MyListToggleResponse;
 import com.aurorastream.engagement.dto.response.ResumePointResponse;
+import com.aurorastream.engagement.service.LikeService;
 import com.aurorastream.engagement.service.MyListService;
 import com.aurorastream.engagement.service.PlaybackProgressService;
 import com.aurorastream.engagement.service.WatchHistoryService;
@@ -28,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * REST controller managing playback progress heartbeats, resume markers, watch history, and MyList playlists.
+ * REST controller managing playback progress heartbeats, resume markers, watch history, MyList playlists, and video likes.
  */
 @RestController
 @RequestMapping("/api/v1/engagement")
@@ -38,6 +41,7 @@ public class EngagementController {
     private final PlaybackProgressService playbackProgressService;
     private final WatchHistoryService watchHistoryService;
     private final MyListService myListService;
+    private final LikeService likeService;
 
     @PostMapping("/progress")
     public ApiResponse<Void> recordProgress(
@@ -102,5 +106,27 @@ public class EngagementController {
         PageRequest pageRequest = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<EnrichedMyListResponse> response = myListService.getUserMyList(userId, pageRequest);
         return ApiResponse.success(response, "My List retrieved successfully");
+    }
+
+    @PostMapping("/like/{videoId}")
+    public ApiResponse<LikeToggleResponse> toggleLike(
+            @RequestHeader(value = SecurityConstants.HEADER_USER_ID, required = false) UUID userId,
+            @PathVariable UUID videoId
+    ) {
+        if (userId == null) {
+            throw new UnauthorizedException("Authenticated user context is required to like videos");
+        }
+        LikeToggleResponse response = likeService.toggleLike(userId, videoId);
+        String message = response.isLiked() ? "Video liked successfully" : "Video unliked successfully";
+        return ApiResponse.success(response, message);
+    }
+
+    @GetMapping("/like/{videoId}")
+    public ApiResponse<LikeStatusResponse> getLikeStatus(
+            @RequestHeader(value = SecurityConstants.HEADER_USER_ID, required = false) UUID userId,
+            @PathVariable UUID videoId
+    ) {
+        LikeStatusResponse response = likeService.getLikeStatus(userId, videoId);
+        return ApiResponse.success(response, "Video like status retrieved successfully");
     }
 }

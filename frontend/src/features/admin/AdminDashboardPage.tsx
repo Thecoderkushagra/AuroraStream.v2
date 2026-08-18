@@ -21,6 +21,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { toastSuccess, toastError } from '@/utils/toast';
 
 export const AdminDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -66,21 +67,23 @@ export const AdminDashboardPage: React.FC = () => {
     }
   }, [activeTab, fetchUsers, fetchVideos]);
 
-  const handleRoleChange = async (userId: string, newRole: UserRole) => {
+  const handleRoleChange = async (userId: string, newRole: UserRole, userEmail?: string) => {
     setIsUpdating(true);
     try {
       await adminService.updateUserRole(userId, newRole);
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
       );
+      toastSuccess(`Role updated to ${newRole} for ${userEmail || 'user'}`);
     } catch (err) {
       console.error('Failed to update role:', err);
+      toastError('Failed to update user role');
     } finally {
       setIsUpdating(false);
     }
   };
 
-  const handleStatusToggle = async (userId: string, currentStatus: UserStatus) => {
+  const handleStatusToggle = async (userId: string, currentStatus: UserStatus, userEmail?: string) => {
     const nextStatus: UserStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
     setIsUpdating(true);
     try {
@@ -88,8 +91,10 @@ export const AdminDashboardPage: React.FC = () => {
       setUsers((prev) =>
         prev.map((u) => (u.id === userId ? { ...u, status: nextStatus } : u))
       );
+      toastSuccess(`User ${userEmail || ''} is now ${nextStatus.toLowerCase()}`);
     } catch (err) {
       console.error('Failed to update status:', err);
+      toastError('Failed to update user status');
     } finally {
       setIsUpdating(false);
     }
@@ -104,8 +109,10 @@ export const AdminDashboardPage: React.FC = () => {
       try {
         await adminService.takedownVideo(videoId);
         setVideos((prev) => prev.filter((v) => v.id !== videoId));
+        toastSuccess('Video taken down and removed permanently');
       } catch (err) {
         console.error('Failed to takedown video:', err);
+        toastError('Failed to takedown video');
       }
     }
   };
@@ -300,7 +307,7 @@ export const AdminDashboardPage: React.FC = () => {
                             value={u.role}
                             disabled={isUpdating || isProtected || isSelf}
                             title={isProtected ? 'Protected Account' : isSelf ? 'Cannot modify own role' : 'Select user role'}
-                            onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
+                            onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole, u.email)}
                             className="bg-[#0d0d10] border border-[#27272a] rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
                             <option value="USER">USER</option>
@@ -339,7 +346,7 @@ export const AdminDashboardPage: React.FC = () => {
                             <Button
                               variant={u.status === 'ACTIVE' ? 'destructive' : 'secondary'}
                               size="sm"
-                              onClick={() => handleStatusToggle(u.id, u.status)}
+                              onClick={() => handleStatusToggle(u.id, u.status, u.email)}
                               disabled={isUpdating}
                               className="text-[11px] h-7 px-2.5"
                             >

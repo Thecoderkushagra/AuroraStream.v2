@@ -1,7 +1,6 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Sidebar } from '@/components/Sidebar';
-import { Header } from '@/components/Header';
 
 export const RootLayout: React.FC = () => {
   return (
@@ -9,15 +8,12 @@ export const RootLayout: React.FC = () => {
       {/* Fixed Left Sidebar */}
       <Sidebar />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
-        <Header />
-        <main className="flex-1 overflow-y-auto px-8 py-6">
-          <div className="max-w-7xl mx-auto w-full">
-            <Outlet />
-          </div>
-        </main>
-      </div>
+      {/* Main Scrollable Viewport taking full height */}
+      <main className="flex-1 overflow-y-auto px-6 md:px-10 py-8 h-full bg-[#09090b]">
+        <div className="max-w-7xl mx-auto w-full">
+          <Outlet />
+        </div>
+      </main>
     </div>
   );
 };

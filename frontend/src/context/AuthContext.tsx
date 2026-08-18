@@ -29,11 +29,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   const refreshUser = useCallback(async () => {
+    const token = localStorage.getItem('aurora_access_token');
+    if (!token) {
+      setUser(null);
+      setIsLoading(false);
+      return;
+    }
     try {
       const currentUser = await authService.getCurrentUser();
       setUser(currentUser);
     } catch {
-      // Unauthenticated guest state
+      // Unauthenticated guest state / expired token
+      localStorage.removeItem('aurora_access_token');
+      localStorage.removeItem('aurora_refresh_token');
       setUser(null);
     } finally {
       setIsLoading(false);
